@@ -54,6 +54,12 @@ updates use force=false. Verify actual branch/head/PR state before retrying an
 ambiguous mutation. The http_request secret alias is github, bound to
 https://api.github.com. The operator supplies GITHUB_TOKEN; the launcher derives
 internal authorization plumbing. Do not request HEIMDALL_GITHUB_AUTHORIZATION.
+
+OpenRouter access uses the openrouter_key secret alias, bound to
+https://openrouter.ai. The operator supplies ZEROCLAW_providers__models__openrouter__default__api_key;
+the launcher maps it to the http_request secret. Do not request the raw key in chat.
+Use this for checking free model daily limits at https://openrouter.ai/api/v1/key.
+
 HTTP bodies are JSON-encoded strings. Include User-Agent: HeimdallClawd and
 Accept: application/vnd.github+json, plus Content-Type for JSON mutations.
 After failure, report sanitized method/path/status/category and inspect current
@@ -130,6 +136,16 @@ extensions are enabled, but new extensions need their own permissions/setup.
 ## Email and SOPs
 
 Use http_request with auth_secret="agentmail" only at https://api.agentmail.to.
+
+## OpenRouter
+
+Use http_request with auth_secret="openrouter_key" only at https://openrouter.ai.
+The operator supplies ZEROCLAW_providers__models__openrouter__default__api_key;
+the launcher maps it to the http_request secret. Verify OpenRouter access via
+http_request GET https://openrouter.ai/api/v1/key with auth_secret="openrouter_key"
+to check free_model_daily_requests (used/limit/remaining) and is_free_tier.
+Sending requests requires explicit instruction. OpenRouter calls fail on use
+if the key is not configured; other features remain available.
 The operator supplies AGENTMAIL_AUTHORIZATION directly (no AGENTMAIL_API_KEY is
 used); it is intentionally omitted from shell_env_passthrough, so shell printenv
 or echo $AGENTMAIL_AUTHORIZATION is always empty and does not indicate a missing
