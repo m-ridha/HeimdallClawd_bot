@@ -4,6 +4,7 @@ fn named_secrets_require_exact_tls_origins() {
     for (secret, host) in [
         ("github", "api.github.com"),
         ("agentmail", "api.agentmail.to"),
+        ("openrouter_key", "openrouter.ai"),
     ] {
         assert!(heimdall_auth_origin(secret, &format!("https://{host}/v1/test")).is_ok());
         for url in [

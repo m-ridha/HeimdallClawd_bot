@@ -471,6 +471,16 @@ fn agentmail_auth_is_an_environment_reference_not_a_persisted_key() {
 }
 
 #[test]
+fn openrouter_key_is_an_environment_reference_not_a_persisted_key() {
+    let text = render_config(&["1001".into()], "gpt-6.1-sol").unwrap();
+    let config: toml::Value = toml::from_str(&text).unwrap();
+    assert_eq!(
+        config["http_request"]["secrets"]["openrouter_key"].as_str(),
+        Some("${ZEROCLAW_providers__models__openrouter__default__api_key}")
+    );
+}
+
+#[test]
 fn email_management_grants_are_explicit_and_bundled() {
     let cfg: toml::Value =
         toml::from_str(&render_config(&["1001".into()], "gpt-6.1-sol").unwrap()).unwrap();
