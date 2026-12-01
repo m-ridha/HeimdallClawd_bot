@@ -23,6 +23,19 @@ fn named_secrets_require_exact_tls_origins() {
     assert!(heimdall_auth_origin("unknown", "https://api.github.com/").is_err());
 }
 
+#[test]
+fn openrouter_key_accepts_the_explicit_tls_port_and_cannot_be_swapped_with_other_aliases() {
+    let openrouter_url = "https://openrouter.ai:443/api/v1/key";
+    assert!(heimdall_auth_origin("openrouter_key", openrouter_url).is_ok());
+    for (alias, url) in [
+        ("github", "https://api.github.com/user"),
+        ("agentmail", "https://api.agentmail.to/v0/inboxes"),
+    ] {
+        assert!(heimdall_auth_origin("openrouter_key", url).is_err());
+        assert!(heimdall_auth_origin(alias, openrouter_url).is_err());
+    }
+}
+
 #[tokio::test]
 async fn execute_rejects_secret_misdirection_and_private_addresses_before_transport() {
     use std::sync::Arc;

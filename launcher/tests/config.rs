@@ -1,4 +1,6 @@
-use heimdall_launcher::config::{parse_allowed_ids, render_config, secret_overrides, github_authorization, openrouter_authorization};
+use heimdall_launcher::config::{
+    openrouter_authorization, parse_allowed_ids, render_config, secret_overrides,
+};
 #[test]
 fn owner_and_optional_comma_list_are_strict() {
     assert_eq!(parse_allowed_ids("1001", None).unwrap(), ["1001"]);
@@ -590,7 +592,6 @@ fn github_token_is_formatted_only_in_memory_and_never_rendered() {
 
 #[test]
 fn openrouter_key_is_formatted_only_in_memory_and_never_rendered() {
-    use heimdall_launcher::config::openrouter_authorization;
     let key = "sk-or-v1-testkey1234567890abcdef";
     assert_eq!(
         openrouter_authorization(key).unwrap(),
@@ -610,6 +611,38 @@ fn openrouter_key_is_formatted_only_in_memory_and_never_rendered() {
         if !invalid.is_empty() {
             assert!(!error.contains(invalid));
         }
+    }
+}
+
+#[test]
+fn openrouter_key_length_bounds_are_inclusive() {
+    assert_eq!(openrouter_authorization("a").unwrap(), "Bearer a");
+
+    let max_length_key = "a".repeat(256);
+    assert_eq!(
+        openrouter_authorization(&max_length_key).unwrap(),
+        format!("Bearer {max_length_key}")
+    );
+
+    let oversized_key = format!("{max_length_key}b");
+    let error = openrouter_authorization(&oversized_key).unwrap_err();
+    assert!(error.starts_with("Invalid OPENROUTER_API_KEY"));
+    assert!(!error.contains(&oversized_key));
+}
+
+#[test]
+fn openrouter_key_rejects_invalid_characters_without_echoing_key_material() {
+    for (label, suffix) in [
+        ("space", " extra"),
+        ("tab", "\textra"),
+        ("NUL", "\0"),
+        ("DEL", "\x7f"),
+        ("non-ASCII", "é"),
+    ] {
+        let key = format!("fixture-private-key{suffix}");
+        let error = openrouter_authorization(&key).expect_err(label);
+        assert!(error.starts_with("Invalid OPENROUTER_API_KEY"), "{label}");
+        assert!(!error.contains("fixture-private-key"), "{label}");
     }
 }
 
