@@ -264,6 +264,16 @@ For a read-only check, ask Heimdall to GET `https://api.agentmail.to/v0/inboxes`
 
 Optional signed email ingress uses the existing agent container and ZeroClaw's authenticated native SOP webhook endpoint. Rules start disabled and can be enabled/disabled through `mail__filters` and `mail__set_enabled`. See [email event setup, filters and recovery](agentmail-events.md) for Railway variables, webhook registration, the one public listener and delivery limits. This does not provision public access automatically.
 
+## OpenRouter access
+
+Use a dedicated OpenRouter account and keep its key only in the **heimdallclawd** Railway service. Never put it in Git, files in the workspace, or chat.
+
+Set `ZEROCLAW_providers__models__openrouter__default__api_key` to the raw OpenRouter API key. The launcher derives `HEIMDALL_OPENROUTER_AUTHORIZATION=Bearer <key>` in-process and the template stores `openrouter_key = "${HEIMDALL_OPENROUTER_AUTHORIZATION}"` in `[http_request.secrets]`; the resolved key is never written into TOML.
+
+Ask Heimdall to call `https://openrouter.ai/api/v1/key` with `auth_secret="openrouter_key"` to check your free model daily limits (`free_model_daily_requests.used/limit/remaining`) and account tier (`is_free_tier`). The runtime enforces that secret only at `https://openrouter.ai:443`; GitHub is bound to `https://api.github.com:443` and AgentMail to `https://api.agentmail.to:443`. Requests without named secrets retain general public HTTP access.
+
+Without the key, default `openrouter.default` agent turns and `auth_secret="openrouter_key"` requests fail; startup, the paired dashboard, and switching to another configured route (such as `/model codex`) remain available.
+
 ## GitHub access
 
 Use a dedicated GitHub account and keep its token only in the **heimdallclawd** Railway service. Never put it in Git, files in the workspace, GitHub Actions variables or chat. Native gh reads it from the shell environment.

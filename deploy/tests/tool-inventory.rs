@@ -355,6 +355,8 @@ fn managed_github_guide_is_visible_with_production_prompt_budget() {
     assert!(prompt.contains("https://api.agentmail.to/v0/inboxes"));
     assert!(prompt.contains("https://api.agentmail.to/v0/inboxes/<inbox_id>/messages/send"));
     assert!(prompt.contains(r#"auth_secret="agentmail""#));
+    assert!(prompt.contains("https://openrouter.ai/api/v1/key"));
+    assert!(prompt.contains(r#"auth_secret="openrouter_key""#));
     assert!(prompt.contains("omitted from shell_env_passthrough"));
     assert!(!prompt.contains("[System prompt truncated"));
 }

@@ -1,6 +1,8 @@
 use std::{
+    ffi::OsStr,
     io::{Read, Write},
     net::{TcpListener, TcpStream},
+    os::unix::ffi::OsStrExt,
     process::{Child, Command, Stdio},
     time::{Duration, Instant},
 };
@@ -11,6 +13,68 @@ impl Drop for Process {
         let _ = self.0.wait();
     }
 }
+
+#[test]
+fn openrouter_key_startup_validation_is_optional_and_redacted() {
+    // Port validation stops startup before it accesses persistent state or starts the runtime.
+    const PROVIDER_KEY: &str = "ZEROCLAW_providers__models__openrouter__default__api_key";
+    const KEY_ERROR: &str = "Invalid ZEROCLAW_providers__models__openrouter__default__api_key";
+    const PORT_ERROR: &str = "PORT must be nonzero";
+
+    for (label, variable, key, expected_error) in [
+        ("absent", PROVIDER_KEY, None, PORT_ERROR),
+        (
+            "valid",
+            PROVIDER_KEY,
+            Some(b"fixture-private-key".as_slice()),
+            PORT_ERROR,
+        ),
+        ("empty", PROVIDER_KEY, Some(b"".as_slice()), KEY_ERROR),
+        (
+            "preformatted",
+            PROVIDER_KEY,
+            Some(b"Bearer fixture-private-key".as_slice()),
+            KEY_ERROR,
+        ),
+        (
+            "non-Unicode",
+            PROVIDER_KEY,
+            Some(b"fixture-private-key\xff".as_slice()),
+            KEY_ERROR,
+        ),
+        (
+            "unrelated environment variable",
+            "OPENROUTER_API_KEY",
+            Some(b"Bearer fixture-private-key".as_slice()),
+            PORT_ERROR,
+        ),
+    ] {
+        let mut command = Command::new(env!("CARGO_BIN_EXE_heimdall-launcher"));
+        command
+            .env_clear()
+            .env("TELEGRAM_OWNER_ID", "1001")
+            .env("TELEGRAM_BOT_TOKEN", "123456:fixture_telegram_token")
+            .env(
+                "HEIMDALL_AGENTMAIL_WEBHOOK_SECRET",
+                "whsec_MDEyMzQ1Njc4OWFiY2RlZg==",
+            )
+            .env(
+                "HEIMDALL_AGENTMAIL_GATEWAY_TOKEN",
+                "fixture_agentmail_gateway_token_012345",
+            )
+            .env("PORT", "0");
+        if let Some(key) = key {
+            command.env(variable, OsStr::from_bytes(key));
+        }
+        let output = command.output().unwrap();
+        assert!(!output.status.success(), "{label}");
+        let stderr = String::from_utf8_lossy(&output.stderr);
+        assert!(!stderr.contains("fixture-private-key"), "{label}");
+        assert!(stderr.contains(expected_error), "{label}: {stderr}");
+        assert!(output.stdout.is_empty(), "{label}");
+    }
+}
+
 #[test]
 fn recovery_starts_without_credentials_and_only_exposes_labeled_health() {
     #[cfg(target_os = "linux")]

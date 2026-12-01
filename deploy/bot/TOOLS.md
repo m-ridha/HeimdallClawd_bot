@@ -154,6 +154,21 @@ description and procedure_markdown even with manifest_toml. Procedures need
 an exact ## Steps heading and numbered steps. Proposals need explicit apply;
 list existing definitions first and correct validation errors before retrying.
 
+## OpenRouter
+
+Use http_request with auth_secret="openrouter_key" only at https://openrouter.ai.
+The operator supplies ZEROCLAW_providers__models__openrouter__default__api_key;
+the launcher derives internal authorization plumbing in-memory (omitted from
+shell_env_passthrough, so shell printenv/echo is always empty and does not
+indicate a missing key). Do not request HEIMDALL_OPENROUTER_AUTHORIZATION or
+the raw key in chat. Check your current free-model daily limit and tier with
+http_request GET https://openrouter.ai/api/v1/key using
+auth_secret="openrouter_key" (inspect data.free_model_daily_requests
+used/limit/remaining and data.is_free_tier). Without the key, default
+openrouter.default turns and auth_secret="openrouter_key" calls fail; the
+gateway/dashboard and switching to another configured route (such as /model
+codex) remain available.
+
 ## Context, diagnostics and configuration
 
 Use tool_search with query="select:<tool_name>" to retrieve built-in schemas;

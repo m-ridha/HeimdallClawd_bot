@@ -1,4 +1,6 @@
-use heimdall_launcher::config::{parse_allowed_ids, render_config, secret_overrides};
+use heimdall_launcher::config::{
+    openrouter_authorization, parse_allowed_ids, render_config, secret_overrides,
+};
 #[test]
 fn owner_and_optional_comma_list_are_strict() {
     assert_eq!(parse_allowed_ids("1001", None).unwrap(), ["1001"]);
@@ -471,6 +473,16 @@ fn agentmail_auth_is_an_environment_reference_not_a_persisted_key() {
 }
 
 #[test]
+fn openrouter_key_is_an_environment_reference_not_a_persisted_key() {
+    let text = render_config(&["1001".into()], "gpt-6.1-sol").unwrap();
+    let config: toml::Value = toml::from_str(&text).unwrap();
+    assert_eq!(
+        config["http_request"]["secrets"]["openrouter_key"].as_str(),
+        Some("${HEIMDALL_OPENROUTER_AUTHORIZATION}")
+    );
+}
+
+#[test]
 fn email_management_grants_are_explicit_and_bundled() {
     let cfg: toml::Value =
         toml::from_str(&render_config(&["1001".into()], "gpt-6.1-sol").unwrap()).unwrap();
@@ -575,6 +587,67 @@ fn github_token_is_formatted_only_in_memory_and_never_rendered() {
         if !invalid.is_empty() {
             assert!(!error.contains(invalid));
         }
+    }
+}
+
+#[test]
+fn openrouter_key_is_formatted_only_in_memory_and_never_rendered() {
+    let key = "sk-or-v1-testkey1234567890abcdef";
+    assert_eq!(
+        openrouter_authorization(key).unwrap(),
+        format!("Bearer {key}")
+    );
+    let rendered = render_config(&["1001".into()], "gpt-6.1-sol").unwrap();
+    assert!(!rendered.contains(key));
+    assert!(!rendered.contains(&format!("Bearer {key}")));
+    for invalid in [
+        "",
+        "Bearer sk-or-v1-testkey1234567890abcdef",
+        "sk-or-v1-testkey1234567890abcdef\n",
+        "sk-or-v1-testkey1234567890abcdef\r",
+    ] {
+        let error = openrouter_authorization(invalid).unwrap_err();
+        assert!(
+            error.starts_with("Invalid ZEROCLAW_providers__models__openrouter__default__api_key")
+        );
+        if !invalid.is_empty() {
+            assert!(!error.contains(invalid));
+        }
+    }
+}
+
+#[test]
+fn openrouter_key_length_bounds_are_inclusive() {
+    assert_eq!(openrouter_authorization("a").unwrap(), "Bearer a");
+
+    let max_length_key = "a".repeat(256);
+    assert_eq!(
+        openrouter_authorization(&max_length_key).unwrap(),
+        format!("Bearer {max_length_key}")
+    );
+
+    let oversized_key = format!("{max_length_key}b");
+    let error = openrouter_authorization(&oversized_key).unwrap_err();
+    assert!(error.starts_with("Invalid ZEROCLAW_providers__models__openrouter__default__api_key"));
+    assert!(!error.contains(&oversized_key));
+}
+
+#[test]
+fn openrouter_key_rejects_invalid_characters_without_echoing_key_material() {
+    for (label, suffix) in [
+        ("space", " extra"),
+        ("tab", "\textra"),
+        ("NUL", "\0"),
+        ("DEL", "\x7f"),
+        ("non-ASCII", "é"),
+    ] {
+        let key = format!("fixture-private-key{suffix}");
+        let error = openrouter_authorization(&key).expect_err(label);
+        assert!(
+            error.starts_with("Invalid ZEROCLAW_providers__models__openrouter__default__api_key"),
+            "{label}"
+        );
+        assert!(!error.contains("fixture-private-key"), "{label}");
     }
 }
 
