@@ -1,4 +1,4 @@
-use heimdall_launcher::config::{parse_allowed_ids, render_config, secret_overrides};
+use heimdall_launcher::config::{parse_allowed_ids, render_config, secret_overrides, github_authorization, openrouter_authorization};
 #[test]
 fn owner_and_optional_comma_list_are_strict() {
     assert_eq!(parse_allowed_ids("1001", None).unwrap(), ["1001"]);
@@ -476,7 +476,7 @@ fn openrouter_key_is_an_environment_reference_not_a_persisted_key() {
     let config: toml::Value = toml::from_str(&text).unwrap();
     assert_eq!(
         config["http_request"]["secrets"]["openrouter_key"].as_str(),
-        Some("${ZEROCLAW_providers__models__openrouter__default__api_key}")
+        Some("${HEIMDALL_OPENROUTER_AUTHORIZATION}")
     );
 }
 
@@ -582,6 +582,31 @@ fn github_token_is_formatted_only_in_memory_and_never_rendered() {
     ] {
         let error = github_authorization(invalid).unwrap_err();
         assert!(error.starts_with("Invalid GITHUB_TOKEN"));
+        if !invalid.is_empty() {
+            assert!(!error.contains(invalid));
+        }
+    }
+}
+
+#[test]
+fn openrouter_key_is_formatted_only_in_memory_and_never_rendered() {
+    use heimdall_launcher::config::openrouter_authorization;
+    let key = "sk-or-v1-testkey1234567890abcdef";
+    assert_eq!(
+        openrouter_authorization(key).unwrap(),
+        format!("Bearer {key}")
+    );
+    let rendered = render_config(&["1001".into()], "gpt-6.1-sol").unwrap();
+    assert!(!rendered.contains(key));
+    assert!(!rendered.contains(&format!("Bearer {key}")));
+    for invalid in [
+        "",
+        "Bearer sk-or-v1-testkey1234567890abcdef",
+        "sk-or-v1-testkey1234567890abcdef\n",
+        "sk-or-v1-testkey1234567890abcdef\r",
+    ] {
+        let error = openrouter_authorization(invalid).unwrap_err();
+        assert!(error.starts_with("Invalid OPENROUTER_API_KEY"));
         if !invalid.is_empty() {
             assert!(!error.contains(invalid));
         }

@@ -1,5 +1,5 @@
 use heimdall_launcher::config::{
-    configured_model, github_authorization, parse_allowed_ids, render_config, secret_overrides,
+    configured_model, github_authorization, openrouter_authorization, parse_allowed_ids, render_config, secret_overrides,
 };
 use std::{
     fs,
@@ -252,6 +252,14 @@ fn main() -> io::Result<()> {
         )),
         Err(std::env::VarError::NotPresent) => {}
         Err(std::env::VarError::NotUnicode(_)) => return Err(fail("Invalid GITHUB_TOKEN")),
+    }
+    match std::env::var("OPENROUTER_API_KEY") {
+        Ok(key) => vars.push((
+            "HEIMDALL_OPENROUTER_AUTHORIZATION".into(),
+            openrouter_authorization(&key).map_err(fail)?,
+        )),
+        Err(std::env::VarError::NotPresent) => {}
+        Err(std::env::VarError::NotUnicode(_)) => return Err(fail("Invalid OPENROUTER_API_KEY")),
     }
     let port: u16 = std::env::var("PORT")
         .unwrap_or_else(|_| "3888".into())
