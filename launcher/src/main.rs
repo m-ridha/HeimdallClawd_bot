@@ -253,13 +253,13 @@ fn main() -> io::Result<()> {
         Err(std::env::VarError::NotPresent) => {}
         Err(std::env::VarError::NotUnicode(_)) => return Err(fail("Invalid GITHUB_TOKEN")),
     }
-    match std::env::var("OPENROUTER_API_KEY") {
+    match std::env::var("ZEROCLAW_providers__models__openrouter__default__api_key") {
         Ok(key) => vars.push((
             "HEIMDALL_OPENROUTER_AUTHORIZATION".into(),
             openrouter_authorization(&key).map_err(fail)?,
         )),
         Err(std::env::VarError::NotPresent) => {}
-        Err(std::env::VarError::NotUnicode(_)) => return Err(fail("Invalid OPENROUTER_API_KEY")),
+        Err(std::env::VarError::NotUnicode(_)) => return Err(fail("Invalid ZEROCLAW_providers__models__openrouter__default__api_key")),
     }
     let port: u16 = std::env::var("PORT")
         .unwrap_or_else(|_| "3888".into())

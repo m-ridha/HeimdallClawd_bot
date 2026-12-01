@@ -607,7 +607,7 @@ fn openrouter_key_is_formatted_only_in_memory_and_never_rendered() {
         "sk-or-v1-testkey1234567890abcdef\r",
     ] {
         let error = openrouter_authorization(invalid).unwrap_err();
-        assert!(error.starts_with("Invalid OPENROUTER_API_KEY"));
+        assert!(error.starts_with("Invalid ZEROCLAW_providers__models__openrouter__default__api_key"));
         if !invalid.is_empty() {
             assert!(!error.contains(invalid));
         }
