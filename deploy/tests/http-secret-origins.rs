@@ -52,17 +52,24 @@ async fn execute_rejects_secret_misdirection_and_private_addresses_before_transp
         vec![],
     )
     .unwrap();
-    let result = tool
-        .execute(
-            serde_json::json!({"url":"https://not-a-real-host.invalid/", "auth_secret":"github"}),
-        )
-        .await
-        .unwrap();
-    assert!(!result.success);
-    assert_eq!(
-        result.error.as_deref(),
-        Some("Named secret is restricted to its approved HTTPS origin")
-    );
+    for (alias, url) in [
+        ("github", "https://not-a-real-host.invalid/"),
+        (
+            "openrouter_key",
+            "https://not-a-real-host.invalid/api/v1/key",
+        ),
+    ] {
+        let result = tool
+            .execute(serde_json::json!({"url": url, "auth_secret": alias}))
+            .await
+            .unwrap();
+        assert!(!result.success, "{alias}");
+        assert_eq!(
+            result.error.as_deref(),
+            Some("Named secret is restricted to its approved HTTPS origin"),
+            "{alias}"
+        );
+    }
     for url in ["http://[fd12::1]/", "http://[::1]/", "http://127.0.0.1/"] {
         let result = tool.execute(serde_json::json!({"url":url})).await.unwrap();
         assert!(!result.success, "{url}");

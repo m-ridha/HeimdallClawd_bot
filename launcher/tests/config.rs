@@ -1,6 +1,9 @@
 use heimdall_launcher::config::{
     openrouter_authorization, parse_allowed_ids, render_config, secret_overrides,
 };
+
+const OPENROUTER_KEY_ENV: &str = "ZEROCLAW_providers__models__openrouter__default__api_key";
+
 #[test]
 fn owner_and_optional_comma_list_are_strict() {
     assert_eq!(parse_allowed_ids("1001", None).unwrap(), ["1001"]);
@@ -474,7 +477,18 @@ fn agentmail_auth_is_an_environment_reference_not_a_persisted_key() {
 
 #[test]
 fn openrouter_key_is_an_environment_reference_not_a_persisted_key() {
-    let text = render_config(&["1001".into()], "gpt-6.1-sol").unwrap();
+    let key = "sk-or-v1-fixture-render-key";
+    let output = std::process::Command::new(env!("CARGO_BIN_EXE_heimdall-launcher"))
+        .arg("--render-config")
+        .env_clear()
+        .env("TELEGRAM_OWNER_ID", "1001")
+        .env(OPENROUTER_KEY_ENV, key)
+        .output()
+        .unwrap();
+    assert!(output.status.success());
+    assert!(output.stderr.is_empty());
+    let text = String::from_utf8(output.stdout).unwrap();
+    assert!(!text.contains(key));
     let config: toml::Value = toml::from_str(&text).unwrap();
     assert_eq!(
         config["http_request"]["secrets"]["openrouter_key"].as_str(),
@@ -591,15 +605,12 @@ fn github_token_is_formatted_only_in_memory_and_never_rendered() {
 }
 
 #[test]
-fn openrouter_key_is_formatted_only_in_memory_and_never_rendered() {
+fn openrouter_key_is_formatted_as_bearer_and_invalid_values_are_redacted() {
     let key = "sk-or-v1-testkey1234567890abcdef";
     assert_eq!(
         openrouter_authorization(key).unwrap(),
         format!("Bearer {key}")
     );
-    let rendered = render_config(&["1001".into()], "gpt-6.1-sol").unwrap();
-    assert!(!rendered.contains(key));
-    assert!(!rendered.contains(&format!("Bearer {key}")));
     for invalid in [
         "",
         "Bearer sk-or-v1-testkey1234567890abcdef",
@@ -607,11 +618,17 @@ fn openrouter_key_is_formatted_only_in_memory_and_never_rendered() {
         "sk-or-v1-testkey1234567890abcdef\r",
     ] {
         let error = openrouter_authorization(invalid).unwrap_err();
-        assert!(error.starts_with("Invalid ZEROCLAW_providers__models__openrouter__default__api_key"));
-        if !invalid.is_empty() {
-            assert!(!error.contains(invalid));
-        }
+        assert!(error.contains(OPENROUTER_KEY_ENV));
+        assert!(!error.contains(key));
     }
+}
+
+#[test]
+fn openrouter_key_preserves_visible_ascii_punctuation_and_case() {
+    assert_eq!(
+        openrouter_authorization("!Fixture-A9_~").unwrap(),
+        "Bearer !Fixture-A9_~"
+    );
 }
 
 #[test]
@@ -626,7 +643,7 @@ fn openrouter_key_length_bounds_are_inclusive() {
 
     let oversized_key = format!("{max_length_key}b");
     let error = openrouter_authorization(&oversized_key).unwrap_err();
-    assert!(error.starts_with("Invalid OPENROUTER_API_KEY"));
+    assert!(error.contains(OPENROUTER_KEY_ENV));
     assert!(!error.contains(&oversized_key));
 }
 
@@ -641,7 +658,7 @@ fn openrouter_key_rejects_invalid_characters_without_echoing_key_material() {
     ] {
         let key = format!("fixture-private-key{suffix}");
         let error = openrouter_authorization(&key).expect_err(label);
-        assert!(error.starts_with("Invalid OPENROUTER_API_KEY"), "{label}");
+        assert!(error.contains(OPENROUTER_KEY_ENV), "{label}");
         assert!(!error.contains("fixture-private-key"), "{label}");
     }
 }

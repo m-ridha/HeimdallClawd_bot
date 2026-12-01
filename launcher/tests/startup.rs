@@ -16,20 +16,37 @@ impl Drop for Process {
 
 #[test]
 fn openrouter_key_startup_validation_is_optional_and_redacted() {
-    // Port validation stops startup before it accesses persistent state or starts the runtime.
-    for (key, expected_error) in [
-        (None, "PORT must be nonzero"),
+    const PROVIDER_KEY: &str = "ZEROCLAW_providers__models__openrouter__default__api_key";
+    const KEY_ERROR: &str = "Invalid ZEROCLAW_providers__models__openrouter__default__api_key";
+    const PORT_ERROR: &str = "PORT must be nonzero";
+
+    // Reject the port before accessing persistent state or starting the runtime.
+    for (label, variable, key, expected_error) in [
+        ("absent", PROVIDER_KEY, None, PORT_ERROR),
         (
+            "valid",
+            PROVIDER_KEY,
             Some(b"fixture-private-key".as_slice()),
-            "PORT must be nonzero",
+            PORT_ERROR,
         ),
+        ("empty", PROVIDER_KEY, Some(b"".as_slice()), KEY_ERROR),
         (
+            "preformatted",
+            PROVIDER_KEY,
             Some(b"Bearer fixture-private-key".as_slice()),
-            "Invalid OPENROUTER_API_KEY",
+            KEY_ERROR,
         ),
         (
+            "non-Unicode",
+            PROVIDER_KEY,
             Some(b"fixture-private-key\xff".as_slice()),
-            "Invalid OPENROUTER_API_KEY",
+            KEY_ERROR,
+        ),
+        (
+            "unrelated environment variable",
+            "OPENROUTER_API_KEY",
+            Some(b"Bearer fixture-private-key".as_slice()),
+            PORT_ERROR,
         ),
     ] {
         let mut command = Command::new(env!("CARGO_BIN_EXE_heimdall-launcher"));
@@ -47,14 +64,14 @@ fn openrouter_key_startup_validation_is_optional_and_redacted() {
             )
             .env("PORT", "0");
         if let Some(key) = key {
-            command.env("OPENROUTER_API_KEY", OsStr::from_bytes(key));
+            command.env(variable, OsStr::from_bytes(key));
         }
         let output = command.output().unwrap();
-        assert!(!output.status.success());
+        assert!(!output.status.success(), "{label}");
         let stderr = String::from_utf8_lossy(&output.stderr);
-        assert!(stderr.contains(expected_error), "{stderr}");
-        assert!(!stderr.contains("fixture-private-key"));
-        assert!(output.stdout.is_empty());
+        assert!(!stderr.contains("fixture-private-key"), "{label}");
+        assert!(stderr.contains(expected_error), "{label}: {stderr}");
+        assert!(output.stdout.is_empty(), "{label}");
     }
 }
 
