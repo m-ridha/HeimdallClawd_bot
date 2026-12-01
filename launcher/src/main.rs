@@ -1,5 +1,6 @@
 use heimdall_launcher::config::{
-    configured_model, github_authorization, openrouter_authorization, parse_allowed_ids, render_config, secret_overrides,
+    configured_model, github_authorization, openrouter_authorization, parse_allowed_ids,
+    render_config, secret_overrides,
 };
 use std::{
     fs,
@@ -169,6 +170,7 @@ fn runtime(vars: &[(String, String)]) -> Command {
         .env("ZEROCLAW_CONFIG_DIR", STATE)
         .env_remove("ZEROCLAW_DATA_DIR")
         .env_remove("HEIMDALL_GITHUB_AUTHORIZATION")
+        .env_remove("HEIMDALL_OPENROUTER_AUTHORIZATION")
         .envs(vars.iter().cloned());
     command
 }
@@ -259,7 +261,11 @@ fn main() -> io::Result<()> {
             openrouter_authorization(&key).map_err(fail)?,
         )),
         Err(std::env::VarError::NotPresent) => {}
-        Err(std::env::VarError::NotUnicode(_)) => return Err(fail("Invalid ZEROCLAW_providers__models__openrouter__default__api_key")),
+        Err(std::env::VarError::NotUnicode(_)) => {
+            return Err(fail(
+                "Invalid ZEROCLAW_providers__models__openrouter__default__api_key",
+            ));
+        }
     }
     let port: u16 = std::env::var("PORT")
         .unwrap_or_else(|_| "3888".into())

@@ -111,7 +111,9 @@ pub fn github_authorization(token: &str) -> Result<String, ConfigError> {
 /// Builds the OpenRouter HTTP Authorization value from the raw API key.
 pub fn openrouter_authorization(key: &str) -> Result<String, ConfigError> {
     if key.is_empty() || key.len() > 256 || !key.bytes().all(|byte| byte.is_ascii_graphic()) {
-        return Err("Invalid ZEROCLAW_providers__models__openrouter__default__api_key; provide a raw key without Bearer or whitespace");
+        return Err(
+            "Invalid ZEROCLAW_providers__models__openrouter__default__api_key; provide a raw key without Bearer or whitespace",
+        );
     }
     Ok(format!("Bearer {key}"))
 }

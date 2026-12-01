@@ -607,15 +607,14 @@ fn openrouter_key_is_formatted_only_in_memory_and_never_rendered() {
         "sk-or-v1-testkey1234567890abcdef\r",
     ] {
         let error = openrouter_authorization(invalid).unwrap_err();
-        assert!(error.starts_with("Invalid ZEROCLAW_providers__models__openrouter__default__api_key"));
+        assert!(
+            error.starts_with("Invalid ZEROCLAW_providers__models__openrouter__default__api_key")
+        );
         if !invalid.is_empty() {
             assert!(!error.contains(invalid));
         }
     }
 }
-
-// The oversized key test at line 627-630 already uses the correct variable name
-// The invalid character test at lines 634-646 already uses the correct variable name
 
 #[test]
 fn openrouter_key_length_bounds_are_inclusive() {
@@ -644,7 +643,10 @@ fn openrouter_key_rejects_invalid_characters_without_echoing_key_material() {
     ] {
         let key = format!("fixture-private-key{suffix}");
         let error = openrouter_authorization(&key).expect_err(label);
-        assert!(error.starts_with("Invalid ZEROCLAW_providers__models__openrouter__default__api_key"), "{label}");
+        assert!(
+            error.starts_with("Invalid ZEROCLAW_providers__models__openrouter__default__api_key"),
+            "{label}"
+        );
         assert!(!error.contains("fixture-private-key"), "{label}");
     }
 }
