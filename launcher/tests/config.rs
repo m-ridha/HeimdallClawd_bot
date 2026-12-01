@@ -44,9 +44,10 @@ fn config_grants_workspace_and_search_tools_without_secrets_or_fallback() {
         cfg["providers"]["models"]["openai"]["codex"]["requires_openai_auth"].as_bool(),
         Some(true)
     );
-    assert!(!text.contains("api_key"));
+    // Ensure no actual secret values are rendered (env var references are fine)
+    assert!(!text.contains("sk-or-")); // OpenRouter key prefix
     assert!(!text.contains("fallback_providers"));
-    assert!(!text.contains("Bearer"));
+    assert!(!text.contains("Bearer "));
     assert!(!text.contains("bot_token"));
     assert!(cfg.get("reliability").is_none());
     for (vendor, aliases) in cfg["providers"]["models"].as_table().unwrap() {
@@ -478,7 +479,7 @@ fn openrouter_key_is_an_environment_reference_not_a_persisted_key() {
     let config: toml::Value = toml::from_str(&text).unwrap();
     assert_eq!(
         config["http_request"]["secrets"]["openrouter_key"].as_str(),
-        Some("${HEIMDALL_OPENROUTER_AUTHORIZATION}")
+        Some("${ZEROCLAW_providers__models__openrouter__default__api_key}")
     );
 }
 

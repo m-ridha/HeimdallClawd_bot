@@ -502,7 +502,7 @@ timeout_secs = 20
 [http_request.secrets]
 agentmail = "${AGENTMAIL_AUTHORIZATION}"
 github = "${HEIMDALL_GITHUB_AUTHORIZATION}"
-openrouter_key = "${HEIMDALL_OPENROUTER_AUTHORIZATION}"
+openrouter_key = "${ZEROCLAW_providers__models__openrouter__default__api_key}"
 
 [text_browser]
 enabled = true
