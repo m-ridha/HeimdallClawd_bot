@@ -16,11 +16,11 @@ impl Drop for Process {
 
 #[test]
 fn openrouter_key_startup_validation_is_optional_and_redacted() {
+    // Port validation stops startup before it accesses persistent state or starts the runtime.
     const PROVIDER_KEY: &str = "ZEROCLAW_providers__models__openrouter__default__api_key";
     const KEY_ERROR: &str = "Invalid ZEROCLAW_providers__models__openrouter__default__api_key";
     const PORT_ERROR: &str = "PORT must be nonzero";
 
-    // Reject the port before accessing persistent state or starting the runtime.
     for (label, variable, key, expected_error) in [
         ("absent", PROVIDER_KEY, None, PORT_ERROR),
         (
