@@ -164,8 +164,10 @@ indicate a missing key). Do not request HEIMDALL_OPENROUTER_AUTHORIZATION or
 the raw key in chat. Check your current free-model daily limit and tier with
 http_request GET https://openrouter.ai/api/v1/key using
 auth_secret="openrouter_key" (inspect data.free_model_daily_requests
-used/limit/remaining and data.is_free_tier). OpenRouter calls fail on use if
-the key is not configured; other features remain available.
+used/limit/remaining and data.is_free_tier). Without the key, default
+openrouter.default turns and auth_secret="openrouter_key" calls fail; the
+gateway/dashboard and switching to another configured route (such as /model
+codex) remain available.
 
 ## Context, diagnostics and configuration
 

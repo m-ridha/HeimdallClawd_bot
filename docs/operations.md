@@ -272,7 +272,7 @@ Set `ZEROCLAW_providers__models__openrouter__default__api_key` to the raw OpenRo
 
 Ask Heimdall to call `https://openrouter.ai/api/v1/key` with `auth_secret="openrouter_key"` to check your free model daily limits (`free_model_daily_requests.used/limit/remaining`) and account tier (`is_free_tier`). The runtime enforces that secret only at `https://openrouter.ai:443`; GitHub is bound to `https://api.github.com:443` and AgentMail to `https://api.agentmail.to:443`. Requests without named secrets retain general public HTTP access.
 
-Missing key settings leave unrelated bot features available, but OpenRouter calls fail on use.
+Without the key, default `openrouter.default` agent turns and `auth_secret="openrouter_key"` requests fail; startup, the paired dashboard, and switching to another configured route (such as `/model codex`) remain available.
 
 ## GitHub access
 
