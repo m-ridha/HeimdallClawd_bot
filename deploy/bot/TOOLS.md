@@ -55,11 +55,6 @@ ambiguous mutation. The http_request secret alias is github, bound to
 https://api.github.com. The operator supplies GITHUB_TOKEN; the launcher derives
 internal authorization plumbing. Do not request HEIMDALL_GITHUB_AUTHORIZATION.
 
-OpenRouter access uses the openrouter_key secret alias, bound to
-https://openrouter.ai. The operator supplies ZEROCLAW_providers__models__openrouter__default__api_key;
-the launcher maps it to the http_request secret. Do not request the raw key in chat.
-Use this for checking free model daily limits at https://openrouter.ai/api/v1/key.
-
 HTTP bodies are JSON-encoded strings. Include User-Agent: HeimdallClawd and
 Accept: application/vnd.github+json, plus Content-Type for JSON mutations.
 After failure, report sanitized method/path/status/category and inspect current
