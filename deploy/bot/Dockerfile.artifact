@@ -58,6 +58,7 @@ LABEL org.opencontainers.image.title="HeimdallClawd" \
     io.heimdall.runtime.version="0.9.0" io.heimdall.runtime.revision="6c78ba59bce6a3d5079cf0c0310488770e264ad4"
 COPY deploy/bot/evals /usr/share/heimdall/evals
 ENV HOME=/data/zeroclaw ZEROCLAW_CONFIG_DIR=/data/zeroclaw PORT=3888
+ENV SHELL=/bin/bash
 EXPOSE 3888
 COPY deploy/bot/entrypoint.sh /usr/local/bin/heimdall-entrypoint
 RUN chmod 755 /usr/local/bin/heimdall-entrypoint

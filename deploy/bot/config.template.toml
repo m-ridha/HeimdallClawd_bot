@@ -18,20 +18,23 @@ requires_openai_auth = true
 # Conservative capacity for the pinned primary model; fallback_models do not inherit it.
 model = "nvidia/nemotron-3-ultra-550b-a55b:free"
 fallback_models = [
-	"cohere/north-mini-code:free",
-	"inclusionai/ling-3.2-flash:free",
+	"nvidia/nemotron-3.5-super-vl:free",
 	"google/gemma-4-31b-it:free",
+	"google/gemma-4-26b-a4b-it:free",
 	"openrouter/free",
 ]
 context_window = 256_000
-wire_api = "chat_completions"
 
 [providers.models.opencode.default]
+# Conservative capacity for the pinned primary model; recheck when changing this model.
 uri = "https://opencode.ai/inference/go/v1"
 model = "deepseek-v4.1-flash"
+context_window = 256_000
 
 [providers.models.gemini.default]
+# Conservative capacity for the pinned primary model; recheck when changing this model.
 model = "gemini-3.5-flash"
+context_window = 256_000
 
 [[model_routes]]
 hint = "opencode"

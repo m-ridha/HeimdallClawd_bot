@@ -270,10 +270,11 @@ fn handle(
 pub fn serve() -> io::Result<()> {
     let mut bridge = None;
     let mut run = |tool: &str, args: &Value| {
-        if bridge.is_none() {
-            bridge = Some(Bridge::new()?);
-        }
-        bridge.as_ref().unwrap().call(tool, args)
+        let bridge = match bridge.as_ref() {
+            Some(bridge) => bridge,
+            None => bridge.insert(Bridge::new()?),
+        };
+        bridge.call(tool, args)
     };
     let mut reader = io::stdin().lock();
     let mut out = io::stdout().lock();
