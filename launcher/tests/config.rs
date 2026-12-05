@@ -157,8 +157,7 @@ fn pinned_runtime_accepts_effective_policy_and_secret_overrides() {
         ("memory.rerank-strategy", "mmr"),
         ("memory.candidate-multiplier", "4"),
         ("memory.min-relevance-score", "0.3"),
-        ("memory.dedup-on-write", "true"),
-        ("memory.dedup-action", "merge"),
+        ("memory.dedup-on-write", "false"),
         ("memory.types.enabled", "true"),
         ("agents.primary.acp-enable-mcp", "true"),
         ("observability.log-persistence", "rotating"),
@@ -839,8 +838,8 @@ fn memory_reranking_has_a_small_local_candidate_pool() {
     assert_eq!(cfg["memory"]["rerank_strategy"].as_str(), Some("mmr"));
     assert_eq!(cfg["memory"]["candidate_multiplier"].as_integer(), Some(4));
     assert_eq!(cfg["memory"]["min_relevance_score"].as_float(), Some(0.3));
-    assert_eq!(cfg["memory"]["dedup_on_write"].as_bool(), Some(true));
-    assert_eq!(cfg["memory"]["dedup_action"].as_str(), Some("merge"));
+    assert!(cfg["memory"].get("dedup_on_write").is_none());
+    assert!(cfg["memory"].get("dedup_action").is_none());
     assert_eq!(cfg["memory"]["types"]["enabled"].as_bool(), Some(true));
 }
 

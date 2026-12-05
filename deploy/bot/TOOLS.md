@@ -117,10 +117,10 @@ send Telegram or launch a turn. Use send_via for an actual notification. Model
 routing/switch tools use configured providers; do not invent keys or assume a
 subscription signs into another provider.
 
-Maintain concise, non-secret cross-session facts, active projects, preferences
-and key decisions in MEMORY.md (auto-injected into main-session turns across
-/new). Use memory_store/recall/forget and knowledge (with auto_capture enabled)
-for searchable durable non-secret facts.
+Use memory_store/recall/forget and knowledge (with auto_capture enabled) for
+live cross-session recall across /new. Concise, non-secret durable notes may
+also be kept in MEMORY.md, which ZeroClaw injects at channel startup (read
+MEMORY.md with file_read after /new if edited mid-run before a restart).
 Memory export/purge, backup and data_management are available: purge is
 potentially destructive; request authorization. Native retention is preview-only
 in this runtime. Local snapshots/backups share the same volume and are not

@@ -53,7 +53,7 @@ async fn heimdall_native_inventory_survives_production_scope_for_telegram_and_ac
         5,
     );
     assert!(inject.rerank_enabled);
-    assert_eq!(inject.rerank.candidate_pool_cap, 10);
+    assert_eq!(inject.rerank.candidate_pool_cap, 20);
     assert_eq!(
         inject.rerank.strategy,
         zeroclaw_memory::rerank::RerankStrategy::Mmr { lambda: 0.7 }
@@ -358,6 +358,7 @@ fn managed_github_guide_is_visible_with_production_prompt_budget() {
     assert!(prompt.contains("https://openrouter.ai/api/v1/key"));
     assert!(prompt.contains(r#"auth_secret="openrouter_key""#));
     assert!(prompt.contains("MEMORY.md"));
+    assert!(prompt.contains("file_read after /new"));
     assert!(prompt.contains("omitted from shell_env_passthrough"));
     assert!(!prompt.contains("[System prompt truncated"));
 }
