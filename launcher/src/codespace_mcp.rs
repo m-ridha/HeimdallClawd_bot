@@ -383,8 +383,15 @@ impl Codespaces {
             .spawn()
             .map_err(|_| "GitHub CLI failed to start".to_string())?;
         let group = child.id() as i32;
-        let out = child.stdout.take().unwrap();
-        let err = child.stderr.take().unwrap();
+        let (Some(out), Some(err)) = (child.stdout.take(), child.stderr.take()) else {
+            // SAFETY: group is the PID of our child session; a negative PID
+            // addresses only that child's process group.
+            unsafe {
+                libc::kill(-group, libc::SIGKILL);
+            }
+            let _ = child.wait();
+            return Err("GitHub CLI pipe capture failed".to_string());
+        };
         let stdout = std::thread::spawn(move || capture(out));
         let stderr = std::thread::spawn(move || capture(err));
         let status = loop {
@@ -560,10 +567,11 @@ pub fn serve() -> io::Result<()> {
             )
             .to_string());
         }
-        if service.is_none() {
-            service = Some(Codespaces::from_env()?);
-        }
-        service.as_ref().unwrap().call(tool, args)
+        let service = match service.as_ref() {
+            Some(service) => service,
+            None => service.insert(Codespaces::from_env()?),
+        };
+        service.call(tool, args)
     };
     crate::mcp_stdio::serve(
         &mut io::stdin().lock(),

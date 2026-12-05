@@ -43,7 +43,13 @@ impl Workspace {
         validate_path(path)?;
         let mut directory = self.root.try_clone()?;
         let parts: Vec<_> = Path::new(path).components().collect();
-        for part in &parts[..parts.len() - 1] {
+        let Some((last, parents)) = parts.split_last() else {
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidInput,
+                "Relative workspace paths without traversal are required",
+            ));
+        };
+        for part in parents {
             let name = CString::new(part.as_os_str().as_encoded_bytes())?;
             if create {
                 // SAFETY: valid directory descriptor and NUL-terminated component.
@@ -56,7 +62,7 @@ impl Workspace {
         }
         Ok((
             directory,
-            CString::new(parts.last().unwrap().as_os_str().as_encoded_bytes())?,
+            CString::new(last.as_os_str().as_encoded_bytes())?,
         ))
     }
     pub fn read_binary(&self, path: &str) -> io::Result<Vec<u8>> {
@@ -110,7 +116,7 @@ impl Workspace {
                 std::process::id(),
                 NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
             ))
-            .unwrap();
+            .map_err(|_| io::Error::other("Invalid temporary filename"))?;
             match open_at(
                 &dir,
                 &temp,
