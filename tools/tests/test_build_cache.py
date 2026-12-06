@@ -1,5 +1,6 @@
 """Guard the native-test compiler cache against release-only inputs."""
 import pathlib
+import re
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
@@ -59,3 +60,32 @@ class NativeTestCacheTests(unittest.TestCase):
         self.assertLess(source.index(copy), source.index(apply))
         self.assertIn('FROM runtime-source AS native-test-compile', dockerfile)
         self.assertIn('openrouter-model-cooldown.patch', (ROOT / 'deploy/bot/NOTICE.md').read_text())
+
+    def test_pr_checks_workflow_stays_portable_read_only_and_sha_pinned(self):
+        workflow_path = ROOT / '.github/workflows/pr-checks.yml'
+        self.assertTrue(workflow_path.is_file())
+        workflow = workflow_path.read_text()
+
+        self.assertIn('pull_request:', workflow)
+        self.assertIn('contents: read', workflow)
+        self.assertNotIn(': write', workflow)
+        self.assertNotIn('secrets.', workflow)
+        self.assertNotIn('docker ', workflow)
+        self.assertNotIn('build.yml', workflow)
+        self.assertNotIn('--test linux', workflow)
+        self.assertNotIn('--test child_policy', workflow)
+
+        uses_refs = re.findall(r'^\s*-?\s*uses:\s*([^\s#]+)', workflow, flags=re.MULTILINE)
+        self.assertTrue(uses_refs)
+        for ref in uses_refs:
+            self.assertRegex(ref, r'^[^@]+@[0-9a-f]{40}$')
+
+        for expected in [
+            'cargo fmt --manifest-path launcher/Cargo.toml -- --check',
+            'cargo clippy --locked --manifest-path launcher/Cargo.toml --all-targets -- -D warnings',
+            'cargo test --locked --manifest-path launcher/Cargo.toml',
+            'unittest discover -s tools/tests',
+            'tools/verify-clean-tree.py',
+            'git diff --check',
+        ]:
+            self.assertIn(expected, workflow)

@@ -63,3 +63,32 @@ class CleanTreeTests(unittest.TestCase):
             result = subprocess.run([sys.executable, str(SCRIPT), 'retired-fixture', '--history'], cwd=root, capture_output=True)
             self.assertNotEqual(result.returncode, 0)
             self.assertIn(b'retired identifier in reachable tree', result.stderr)
+
+    def test_no_identifier_still_checks_index_and_rejects_history_without_identifier(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = pathlib.Path(directory)
+            subprocess.run(['git', 'init', '-q', directory], check=True)
+            (root / 'README.md').write_text('ok\n')
+            subprocess.run(['git', 'add', '.'], cwd=root, check=True)
+
+            clean = subprocess.run([sys.executable, str(SCRIPT)], cwd=root, capture_output=True)
+            self.assertEqual(clean.returncode, 0, clean.stderr)
+
+            history_missing = subprocess.run([sys.executable, str(SCRIPT), '--history'], cwd=root, capture_output=True)
+            self.assertNotEqual(history_missing.returncode, 0)
+            self.assertIn(b'--history requires an identifier', history_missing.stderr)
+
+            (root / '.railway').mkdir()
+            (root / '.railway/state.json').write_text('{}')
+            subprocess.run(['git', 'add', '-f', '.railway/state.json'], cwd=root, check=True)
+            bad_state = subprocess.run([sys.executable, str(SCRIPT)], cwd=root, capture_output=True)
+            self.assertNotEqual(bad_state.returncode, 0)
+            self.assertIn(b'unexpected Railway state', bad_state.stderr)
+
+            subprocess.run(['git', 'rm', '-q', '--cached', '.railway/state.json'], cwd=root, check=True)
+            (root / '.gemini').mkdir()
+            (root / '.gemini/oauth_creds.json').write_text('{}')
+            subprocess.run(['git', 'add', '-f', '.gemini/oauth_creds.json'], cwd=root, check=True)
+            bad_oauth = subprocess.run([sys.executable, str(SCRIPT)], cwd=root, capture_output=True)
+            self.assertNotEqual(bad_oauth.returncode, 0)
+            self.assertIn(b'private state indexed: .gemini/oauth_creds.json', bad_oauth.stderr)

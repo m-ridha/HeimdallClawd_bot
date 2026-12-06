@@ -33,7 +33,7 @@ Telegram / paired dashboard / signed email → heimdallclawd (launcher → ZeroC
 | `deploy/bot/` | Dockerfiles, ZeroClaw config template, pinned runtime lock and checksums, maintained patches, managed agent instructions (`TOOLS.md`, `IDENTITY.md`), licenses |
 | `deploy/tests/` | integration tests installed into the pinned ZeroClaw source during the build |
 | `.railway/` | Python infrastructure definition for the main service and persistent volume |
-| `.github/workflows/` | Reusable build/verify workflow and the published-release deployment workflow |
+| `.github/workflows/` | Portable PR checks workflow, reusable build/verify workflow and the published-release deployment workflow |
 | `tools/`, `tools/tests/` | Release packaging, deployment and token-scope scripts with their unit tests |
 | `docs/` | Operations, releases, IaC, capabilities, verification and project walkthrough |
 

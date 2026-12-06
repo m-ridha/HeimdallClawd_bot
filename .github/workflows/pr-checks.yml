@@ -1,0 +1,66 @@
+name: PR checks
+
+on:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python-and-repo:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Install Python IaC SDK and run tools tests
+        run: |
+          python -m pip install -r .railway/requirements.txt
+          python -B -m unittest discover -s tools/tests -v
+      - name: Verify clean tree
+        run: python3 tools/verify-clean-tree.py
+      - name: Check diff whitespace
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: git diff --check "${BASE_SHA}...HEAD"
+
+  launcher-rust:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Install pinned Rust toolchain
+        run: |
+          rustup toolchain install 1.100.0 --profile minimal --component rustfmt,clippy
+          rustup default 1.100.0
+      - name: Check launcher formatting
+        run: cargo fmt --manifest-path launcher/Cargo.toml -- --check
+      - name: Lint launcher with Clippy
+        run: cargo clippy --locked --manifest-path launcher/Cargo.toml --all-targets -- -D warnings
+      - name: Run portable launcher tests
+        run: |
+          cargo test --locked --manifest-path launcher/Cargo.toml \
+            --lib --bins \
+            --test agentmail \
+            --test codespace_mcp \
+            --test config \
+            --test skill_bundles \
+            --test skills_mcp \
+            --test startup

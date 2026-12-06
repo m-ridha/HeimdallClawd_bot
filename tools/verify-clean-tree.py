@@ -5,12 +5,17 @@ import pathlib
 import subprocess
 
 parser = argparse.ArgumentParser(description=__doc__)
-parser.add_argument('identifier', help='Retired identifier, supplied by the operator')
+parser.add_argument('identifier', nargs='?', help='Optional retired identifier, supplied by the operator')
 parser.add_argument('--history', action='store_true')
 args = parser.parse_args()
-needle = args.identifier.encode().lower()
-if not needle:
-    parser.error('identifier must not be empty')
+if args.identifier is None:
+    if args.history:
+        parser.error('--history requires an identifier')
+    needle = None
+else:
+    needle = args.identifier.encode().lower()
+    if not needle:
+        parser.error('identifier must not be empty')
 
 def git(*arguments):
     return subprocess.check_output(['git', *arguments])
@@ -21,9 +26,10 @@ for raw in git('ls-files', '-z').split(b'\0'):
         continue
     name = raw.decode()
     path = pathlib.PurePosixPath(name)
-    data = git('show', ':' + name)
-    if needle in raw.lower() or needle in data.lower():
-        problems.append('retired identifier in indexed file: ' + name)
+    if needle is not None:
+        data = git('show', ':' + name)
+        if needle in raw.lower() or needle in data.lower():
+            problems.append('retired identifier in indexed file: ' + name)
     if any(part in {'target', 'prebuilt'} for part in path.parts):
         problems.append('build/runtime artifact indexed: ' + name)
     if path.parts[0] == '.railway' and name not in {'.railway/railway.py', '.railway/README.md', '.railway/requirements.txt'}:
