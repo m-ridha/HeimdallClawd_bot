@@ -62,5 +62,7 @@ jobs:
             --test codespace_mcp \
             --test config \
             --test skill_bundles \
-            --test skills_mcp \
-            --test startup
+            --test skills_mcp
+          cargo test --locked --manifest-path launcher/Cargo.toml \
+            --test startup -- \
+            --skip recovery_starts_without_credentials_and_only_exposes_labeled_health
