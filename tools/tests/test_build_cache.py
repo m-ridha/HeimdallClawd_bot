@@ -48,3 +48,14 @@ class NativeTestCacheTests(unittest.TestCase):
         self.assertLess(source.index(copy), source.index(apply))
         self.assertIn('FROM runtime-source AS native-test-compile', dockerfile)
         self.assertIn('eager-read-skill.patch', (ROOT / 'deploy/bot/NOTICE.md').read_text())
+
+    def test_openrouter_model_cooldown_patch_is_applied_before_native_contract_compilation(self):
+        dockerfile = (ROOT / 'deploy/bot/Dockerfile').read_text()
+        source = dockerfile.split(' AS runtime-source\n', 1)[1].split('\nFROM ', 1)[0]
+        copy = 'COPY deploy/bot/patches/openrouter-model-cooldown.patch /tmp/openrouter-model-cooldown.patch'
+        apply = 'patch --fuzz=0 -p1 < /tmp/openrouter-model-cooldown.patch'
+        self.assertEqual(source.count(copy), 1)
+        self.assertEqual(source.count(apply), 1)
+        self.assertLess(source.index(copy), source.index(apply))
+        self.assertIn('FROM runtime-source AS native-test-compile', dockerfile)
+        self.assertIn('openrouter-model-cooldown.patch', (ROOT / 'deploy/bot/NOTICE.md').read_text())

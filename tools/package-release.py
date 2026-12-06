@@ -81,6 +81,7 @@ patch_files = {
     'private_telegram_patch_sha256': 'private-telegram.patch',
     'telegram_startup_patch_sha256': 'telegram-startup.patch',
     'eager_read_skill_patch_sha256': 'eager-read-skill.patch',
+    'openrouter_model_cooldown_patch_sha256': 'openrouter-model-cooldown.patch',
 }
 provenance.update({
     field: hashlib.sha256(source_file(root, f'deploy/bot/patches/{filename}').read_bytes()).hexdigest()

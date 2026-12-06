@@ -62,6 +62,7 @@ class PackageTests(unittest.TestCase):
                 'private_telegram_patch_sha256', 'telegram_startup_patch_sha256',
                 'tool_log_privacy_patch_sha256', 'browser_navigation_patch_sha256',
                 'acp_pairing_revocation_patch_sha256', 'eager_read_skill_patch_sha256',
+                'openrouter_model_cooldown_patch_sha256',
             })
             self.assertEqual(recorded_patches, {
                 p.stem.replace('-', '_') + '_patch_sha256'
@@ -86,7 +87,7 @@ class PackageTests(unittest.TestCase):
             self.assertNotIn('executor_sha256', lock)
             self.assertNotIn('native_child_patch_sha256', lock)
             self.assertNotIn('remote_skills_patch_sha256', lock)
-            for name in ['tool-log-privacy', 'browser-navigation', 'acp-pairing-revocation', 'eager-read-skill']:
+            for name in ['tool-log-privacy', 'browser-navigation', 'acp-pairing-revocation', 'eager-read-skill', 'openrouter-model-cooldown']:
                 field = name.replace('-', '_') + '_patch_sha256'
                 self.assertEqual(lock[field], hashlib.sha256((ROOT / f'deploy/bot/patches/{name}.patch').read_bytes()).hexdigest())
             self.assertEqual(lock['telegram_startup_patch_sha256'], hashlib.sha256((ROOT / 'deploy/bot/patches/telegram-startup.patch').read_bytes()).hexdigest())

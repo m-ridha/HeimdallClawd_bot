@@ -7,7 +7,7 @@ These capabilities describe repository configuration; the deployed release can d
 ## Features
 
 - Private Telegram chats only. The owner (`TELEGRAM_OWNER_ID`) is always allowed; add more users with `TELEGRAM_ALLOWED_USER_IDS`. Additional permitted users are fully trusted operators: they share the workspace, accessible memory/sessions and configured credentialed tools. See the [privilege model](docs/operations.md#trusted-telegram-users) before adding anyone.
-- OpenRouter (`particle-ai/particle-1:free` with curated `:free` fallback models on `openrouter.default`) is the initial model provider in the config template, with OpenCode (`deepseek-v4.1-flash` on `opencode.default`, pinned to `https://opencode.ai/inference/go/v1`), ChatGPT subscription sign-in (`gpt-6.1-sol` on `openai.codex`), and Gemini (`gemini-3.5-flash` on `gemini.default`) routes. Switch in Telegram with `/model openrouter`, `/model opencode`, `/model codex` and `/model gemini`. Other providers are added with native `ZEROCLAW_...` environment overrides and are not enabled by default.
+- OpenRouter (`nvidia/nemotron-3-ultra-550b-a55b:free` with curated `:free` fallback models on `openrouter.default`) is the initial model provider in the config template, with OpenCode (`deepseek-v4.1-flash` on `opencode.default`, pinned to `https://opencode.ai/inference/go/v1`), ChatGPT subscription sign-in (`gpt-6.1-sol` on `openai.codex`), and Gemini (`gemini-3.5-flash` on `gemini.default`) routes. Switch in Telegram with `/model openrouter`, `/model opencode`, `/model codex` and `/model gemini`. Other providers are added with native `ZEROCLAW_...` environment overrides and are not enabled by default.
 - Native shell/filesystem/Git, internet access, and passwordless sudo root execution. The main image includes gh, Python 3, curl, jq, ripgrep, Node/npm, Bash, SSH, GCC, Go 1.27, slop-chop, ffmpeg, edge-tts, and pinned Rust/Cargo/rustfmt/Clippy.
 - Tavily web search, bounded web fetch and HTTP requests, and a Lynx text browser. Tavily is search, not an interactive browser.
 - Scheduled agent tasks (reminders, recurring reports), SOPs and permitted multi-step pipelines.
@@ -81,7 +81,7 @@ Deployment-specific values and secrets live in Railway variables. Shared non-sec
 | heimdallclawd | `TELEGRAM_ALLOWED_USER_IDS` | Optional comma-separated positive IDs; blank means owner only |
 | heimdallclawd | `PORT` | Set explicitly (3888); Railway's injected port overrides Docker's default |
 | heimdallclawd | `ZEROCLAW_web_search__tavily_api_key` | Optional Tavily key |
-| heimdallclawd | `ZEROCLAW_providers__models__openrouter__default__api_key` | API key for the initial `openrouter.default` (`particle-ai/particle-1:free` + `:free` fallback chain) route |
+| heimdallclawd | `ZEROCLAW_providers__models__openrouter__default__api_key` | API key for the initial `openrouter.default` (`nvidia/nemotron-3-ultra-550b-a55b:free` + `:free` fallback chain) route |
 | heimdallclawd | `ZEROCLAW_providers__models__opencode__default__api_key` | Optional key for the `opencode.default` (`deepseek-v4.1-flash`) route (enable **Global** in OpenCode Console **Settings → Privacy → Regions**) |
 | heimdallclawd | `ZEROCLAW_providers__models__gemini__default__api_key` | Optional Google AI Studio key for `/model gemini` (`gemini-3.5-flash`) |
 | heimdallclawd | `ZEROCLAW_providers__transcription__deepgram__voice__api_key` | Optional Deepgram key for voice/audio transcription (`nova-3`) |
