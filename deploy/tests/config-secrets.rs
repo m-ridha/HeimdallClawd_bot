@@ -168,6 +168,24 @@ async fn heimdall_secret_overrides_reach_native_config_without_persistence() {
     );
     assert_eq!(config.memory.embedding_model, "embed-v5.0-fast");
     assert_eq!(config.memory.embedding_dimensions, 2048);
+    assert_eq!(config.memory.candidate_multiplier, 4);
+    assert!((config.memory.min_relevance_score - 0.3).abs() < 1e-9);
+    assert!(!config.memory.dedup_on_write);
+    assert!(config.memory.types.enabled);
+    let known_paths: Vec<String> = config.prop_fields().into_iter().map(|f| f.name).collect();
+    for (property, expected) in [
+        ("memory.candidate-multiplier", "4"),
+        ("memory.min-relevance-score", "0.3"),
+        ("memory.dedup-on-write", "false"),
+        ("memory.types.enabled", "true"),
+    ] {
+        let resolved = zeroclaw_config::helpers::resolve_field_path(&known_paths, property);
+        assert_eq!(
+            config.get_prop(&resolved).unwrap(),
+            expected,
+            "get_prop mismatch for {property} (resolved {resolved})"
+        );
+    }
     assert!(config.knowledge.auto_capture);
     assert!(config.a2a.client.enabled);
     assert!(!config.a2a.client.allow_private_hosts);
