@@ -172,8 +172,7 @@ gh workflow run build.yml --repo m-ridha/HeimdallClawd_bot \
 can be the workflow event commit, not the requested source. Match run URL/branch,
 actor and dispatch time, then confirm source checkout evidence. Inspect existing
 runs before retrying an ambiguous dispatch. Report full source SHA, run URL and
-actual status: queued/running is not passed. Neither build nor release runs on PRs
-automatically. Detailed inspection commands are in [releases](docs/releases.md#inspect-a-build-run).
+actual status: queued/running is not passed. PRs run portable Rust, Python, clean-tree and diff checks automatically via pr-checks.yml; neither build nor release runs on PRs automatically. Detailed inspection commands are in [releases](docs/releases.md#inspect-a-build-run).
 
 ## Release and infrastructure rules
 
