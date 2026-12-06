@@ -48,23 +48,33 @@ References: [plans](https://docs.railway.com/pricing/plans),
    `railway volume files download` and inspect symlinks, file modes, total bytes,
    names and regular-file checksums before importing.
 4. **Migration-only (skip when no retired executor workspace exists):** import
-   reviewed executor workspace files into
-   `/data/zeroclaw/agents/primary/workspace` (not the old `/data/workspace`), first
-   into a fresh non-symlinked migration directory rather than overwriting
-   collisions. Preserve existing destination files and managed instructions.
+   reviewed executor workspace files toward `/data/zeroclaw/agents/primary/workspace`
+   (not the old `/data/workspace`), staging them first into a fresh non-symlinked
+   migration directory (for example,
+   `/data/zeroclaw/agents/primary/workspace/migrated-executor-<timestamp>/`) rather
+   than overwriting collisions.
 5. **Migration-only (skip when no retired executor workspace exists):** upload
-   reviewed files using `railway volume files upload`, or transfer a verified
-   archive and extract it through the service console only after inspecting its
-   manifest and rejecting any archive containing absolute paths, traversal paths
-   (`..`), symlinks, or hard links (extracting into a fresh non-symlinked
-   directory without following existing destination links). Restore service
-   ownership (`UID`/`GID 1000`) only for checked imported paths; do not recursively
-   `chown` the whole volume or follow symlinks.
-6. Verify checksums of imported files (if migrating) and retain the independent
-   private backup. Exit recovery mode (`HEIMDALL_RECOVERY` removed or `0`, then
-   redeployed so ZeroClaw and Telegram start) before testing the running service
-   and required files; where a retired executor volume is still being migrated,
-   leave it intact until those live checks succeed.
+   reviewed files into that staging directory using `railway volume files upload`,
+   or transfer a verified archive and extract it into that staging directory
+   through the service console only after inspecting its manifest and rejecting
+   any archive containing absolute paths, traversal paths (`..`), symlinks, or hard
+   links (extracting without following existing destination links). Restore
+   service ownership (`UID`/`GID 1000`) only for checked staged paths; do not
+   recursively `chown` the whole volume or follow symlinks.
+6. **Migration-only (skip when no retired executor workspace exists):** move or copy
+   reviewed files from
+   `/data/zeroclaw/agents/primary/workspace/migrated-executor-<timestamp>/` into
+   `/data/zeroclaw/agents/primary/workspace` using no-clobber semantics (`mv -n` or
+   `cp -n` after checking collisions without overwriting or following destination
+   symlinks) so existing destination files, `USER.md`, and managed instructions
+   (`TOOLS.md`, `IDENTITY.md`) are preserved. Resolve any colliding filenames
+   manually before removing the empty staging directory.
+7. Verify checksums of the placed files in `/data/zeroclaw/agents/primary/workspace`
+   (if migrating) and retain the independent private backup. Exit recovery mode
+   (`HEIMDALL_RECOVERY` removed or `0`, then redeployed so ZeroClaw and Telegram
+   start) before testing the running service and required files; where a retired
+   executor volume is still being migrated, leave it intact until those live
+   checks succeed.
 
 ## One-time infrastructure transition
 
