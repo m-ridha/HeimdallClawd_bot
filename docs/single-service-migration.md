@@ -28,26 +28,37 @@ References: [plans](https://docs.railway.com/pricing/plans),
 
 ## Preserve files before retirement
 
-1. Pause operator jobs and scheduled work that can write the old workspace.
-   Use recovery mode for the main service if needed; do not clear event ledgers
-   or replay reserved/uncertain email admissions.
-2. Download a private backup of the agent volume and the old executor workspace
-   outside this repository. Railway CLI 5.68.0 supports volume files download:
-   inspect `railway volume files download --help`, select explicit project,
-   environment and volume IDs, and download to a new private local directory.
-   Do not print file contents or upload backups to Actions/release assets.
-3. Verify download completeness and regular-file checksums; inspect symlinks,
-   file modes, total bytes and names before importing. The destination is
-   /data/zeroclaw/agents/primary/workspace, not the old /data/workspace.
-   Preserve existing destination files and managed instructions; import first
-   into a separate migration directory rather than overwriting collisions.
-4. Upload the reviewed files using Railway volume files upload, or transfer a
+1. Quiesce all agent SQLite writers before downloading `heimdall-data`: either put
+   the main service into recovery mode (`HEIMDALL_RECOVERY=1`, so ZeroClaw does not
+   start and no SQLite writers are running) or take SQLite-consistent snapshots
+   (such as `sqlite3 <db> ".backup <dest>"` for `brain.db`, `sessions.db`,
+   `knowledge.db`, `control_plane.db`, `devices.db`, and `runs.db`) before
+   downloading. If a retired executor workspace still exists, pause operator jobs
+   and scheduled work that write to it as well. Do not clear event ledgers or
+   replay reserved/uncertain email admissions.
+2. Download a private backup of `heimdall-data` outside this repository using Railway
+   CLI 5.68.0 (`railway volume files download --help`, selecting explicit project,
+   environment and volume IDs) into a new private local directory. Verify download
+   completeness and regular-file checksums; never print file contents or upload
+   backups to Actions/release assets.
+3. **Only before the retired executor volume is removed:** if migrating an
+   environment where the old executor workspace volume still exists, separately
+   download its workspace files to a private local directory with `railway volume
+   files download` and inspect symlinks, file modes, total bytes, names and
+   regular-file checksums before importing.
+4. Import reviewed executor workspace files into
+   `/data/zeroclaw/agents/primary/workspace` (not the old `/data/workspace`), first
+   into a separate migration directory rather than overwriting collisions. Preserve
+   existing destination files and managed instructions.
+5. Upload reviewed files using `railway volume files upload`, or transfer a
    private verified archive and extract it through the service console. Do not
    extract arbitrary absolute/traversal paths. Restore service ownership (UID/GID
    1000) for imported project files only after checking their paths; do not
    recursively chown the whole volume or follow symlinks.
-5. Verify checksums in the destination and keep the independent backup. Leave
-   the retired volume intact until the new service and required files are tested.
+6. Verify checksums in the destination and retain the independent private backup.
+   Where a retired volume is still being migrated, leave it intact until the new
+   service and required files are tested; afterwards exit `HEIMDALL_RECOVERY=1` if
+   enabled.
 
 ## One-time infrastructure transition
 
