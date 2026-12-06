@@ -120,7 +120,7 @@ fn pinned_runtime_accepts_effective_policy_and_secret_overrides() {
         ("providers.models.opencode.default.context-window", "256000"),
         (
             "providers.models.openrouter.default.model",
-            "particle-ai/particle-1:free",
+            "nvidia/nemotron-3-ultra-550b-a55b:free",
         ),
         (
             "providers.models.openrouter.default.context-window",
@@ -225,7 +225,7 @@ fn model_choices_preserve_codex_default_and_share_tool_boundary() {
     );
     assert_eq!(
         cfg["providers"]["models"]["openrouter"]["default"]["model"].as_str(),
-        Some("particle-ai/particle-1:free")
+        Some("nvidia/nemotron-3-ultra-550b-a55b:free")
     );
     assert_eq!(
         cfg["providers"]["models"]["openrouter"]["default"]["context_window"].as_integer(),
@@ -246,7 +246,7 @@ fn model_choices_preserve_codex_default_and_share_tool_boundary() {
     assert_eq!(
         openrouter_fallbacks,
         vec![
-            "nvidia/nemotron-3-ultra-550b-a55b:free",
+            "particle-ai/particle-1:free",
             "baidu/ernie-5.5-flash-preview:free",
             "nvidia/nemotron-3.5-super-vl:free",
             "openrouter/free",
@@ -279,7 +279,7 @@ fn model_choices_preserve_codex_default_and_share_tool_boundary() {
             .iter()
             .any(|r| r["hint"].as_str() == Some("openrouter")
                 && r["model_provider"].as_str() == Some("openrouter.default")
-                && r["model"].as_str() == Some("particle-ai/particle-1:free"))
+                && r["model"].as_str() == Some("nvidia/nemotron-3-ultra-550b-a55b:free"))
     );
     assert!(routes.iter().any(|r| r["hint"].as_str() == Some("codex")
         && r["model_provider"].as_str() == Some("openai.codex")));
@@ -308,7 +308,7 @@ fn codex_route_tracks_the_configured_model() {
         .unwrap();
     assert_eq!(
         openrouter["model"].as_str(),
-        Some("particle-ai/particle-1:free")
+        Some("nvidia/nemotron-3-ultra-550b-a55b:free")
     );
     let gemini = routes
         .iter()
@@ -329,7 +329,7 @@ fn schema_four_openrouter_default_is_independent_of_codex_model_overrides() {
         let active = &cfg["providers"]["models"][provider][alias];
         assert_eq!(
             active["model"].as_str(),
-            Some("particle-ai/particle-1:free")
+            Some("nvidia/nemotron-3-ultra-550b-a55b:free")
         );
         assert_eq!(active["context_window"].as_integer(), Some(256_000));
         // Codex capacity (475k) and subscription authentication must not leak to OpenRouter.
@@ -958,7 +958,7 @@ fn runtime_upgrade_preserves_schema_and_openrouter_default_after_rendering() {
         let openrouter = &config["providers"]["models"]["openrouter"]["default"];
         assert_eq!(
             openrouter["model"].as_str(),
-            Some("particle-ai/particle-1:free")
+            Some("nvidia/nemotron-3-ultra-550b-a55b:free")
         );
         assert_eq!(openrouter["context_window"].as_integer(), Some(256_000));
         assert!(openrouter.get("wire_api").is_none());
@@ -971,7 +971,7 @@ fn runtime_upgrade_preserves_schema_and_openrouter_default_after_rendering() {
         assert_eq!(
             fallbacks,
             vec![
-                "nvidia/nemotron-3-ultra-550b-a55b:free",
+                "particle-ai/particle-1:free",
                 "baidu/ernie-5.5-flash-preview:free",
                 "nvidia/nemotron-3.5-super-vl:free",
                 "openrouter/free",
@@ -994,7 +994,7 @@ fn openrouter_default_retains_all_explicit_model_routes() {
         (
             "openrouter",
             "openrouter.default",
-            "particle-ai/particle-1:free",
+            "nvidia/nemotron-3-ultra-550b-a55b:free",
         ),
         ("gemini", "gemini.default", "gemini-3.5-flash"),
     ] {

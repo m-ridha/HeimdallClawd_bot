@@ -1,0 +1,260 @@
+diff --git a/crates/zeroclaw-providers/src/reliable.rs b/crates/zeroclaw-providers/src/reliable.rs
+index 7dfbefe..628d457 100644
+--- a/crates/zeroclaw-providers/src/reliable.rs
++++ b/crates/zeroclaw-providers/src/reliable.rs
+@@ -1976,6 +1976,15 @@ impl ReliableModelProviderEntryProvider {
+             Self::DispatchObservedPinned { pinned_model, .. } => pinned_model,
+         }
+     }
++
++    fn pinned_model(&self) -> Option<&str> {
++        match self {
++            Self::Direct(_) => None,
++            Self::Pinned(provider) => Some(provider.pinned_model()),
++            #[cfg(test)]
++            Self::DispatchObservedPinned { pinned_model, .. } => Some(pinned_model.as_str()),
++        }
++    }
+ }
+ 
+ pub(crate) struct ReliableModelProviderEntry {
+@@ -2076,6 +2085,23 @@ impl ReliableModelProviderEntry {
+     fn provider(&self) -> &dyn ModelProvider {
+         self.provider.as_model_provider()
+     }
++
++    /// Key used in `rate_limit_cooldowns`.
++    ///
++    /// Most providers share a single quota across an alias, so cooling down
++    /// `<family>.<alias>` avoids redundant 429s. OpenRouter routes each pinned
++    /// model to an independent upstream provider with its own rate limit, so
++    /// same-alias `fallback_models` cool down per pinned model rather than
++    /// skipping every fallback model after a single upstream 429.
++    fn rate_limit_cooldown_key(&self) -> std::borrow::Cow<'_, str> {
++        if self.display_name.eq_ignore_ascii_case("openrouter")
++            && let Some(pinned_model) = self.provider.pinned_model()
++        {
++            std::borrow::Cow::Owned(format!("{}::{}", self.cooldown_key, pinned_model))
++        } else {
++            std::borrow::Cow::Borrowed(&self.cooldown_key)
++        }
++    }
+ }
+ 
+ /// ModelProvider wrapper with retry + auth-key rotation. The model_provider Vec exists
+@@ -2264,7 +2290,8 @@ impl ReliableModelProvider {
+     }
+ 
+     fn provider_should_skip_for_cooldown(&self, entry: &ReliableModelProviderEntry) -> bool {
+-        self.eligible_provider_count() > 1 && self.provider_cooldown_active(&entry.cooldown_key)
++        let cooldown_key = entry.rate_limit_cooldown_key();
++        self.eligible_provider_count() > 1 && self.provider_cooldown_active(&cooldown_key)
+     }
+ 
+     /// Admit an entry with its configured retry budget, except for the exact
+@@ -2413,7 +2440,8 @@ impl ReliableModelProvider {
+         model: &str,
+         err: &anyhow::Error,
+     ) -> Duration {
+-        let cooldown = self.set_rate_limit_cooldown(&entry.cooldown_key, err);
++        let cooldown_key = entry.rate_limit_cooldown_key();
++        let cooldown = self.set_rate_limit_cooldown(&cooldown_key, err);
+         ::zeroclaw_log::record!(
+             INFO,
+             ::zeroclaw_log::Event::new(module_path!(), ::zeroclaw_log::Action::Note).with_attrs(
+@@ -14462,4 +14490,195 @@ mod tests {
+         ));
+         assert!(!is_non_retryable(&transient));
+     }
++
++    #[tokio::test]
++    async fn heimdall_openrouter_rate_limit_cools_down_only_the_limited_pinned_model() {
++        let primary_calls = Arc::new(AtomicUsize::new(0));
++        let fallback_calls = Arc::new(AtomicUsize::new(0));
++
++        let model_provider = ReliableModelProvider::new_with_entries(
++            "default",
++            vec![
++                ReliableModelProviderEntry::new_pinned(
++                    "openrouter",
++                    "openrouter.default",
++                    "default",
++                    "particle-ai/particle-1:free",
++                    Box::new(MockModelProvider {
++                        calls: Arc::clone(&primary_calls),
++                        fail_until_attempt: usize::MAX,
++                        response: "never",
++                        error: "HTTP 429 Too Many Requests, Retry-After: 30",
++                    }),
++                ),
++                ReliableModelProviderEntry::new_pinned(
++                    "openrouter",
++                    "openrouter.default",
++                    "default",
++                    "nvidia/nemotron-3-ultra-550b-a55b:free",
++                    Box::new(MockModelProvider {
++                        calls: Arc::clone(&fallback_calls),
++                        fail_until_attempt: 0,
++                        response: "fallback ok",
++                        error: "fallback down",
++                    }),
++                ),
++            ],
++            5,
++            1,
++        );
++
++        let first = model_provider
++            .simple_chat("hello", "particle-ai/particle-1:free", Some(0.0))
++            .await
++            .unwrap();
++        assert_eq!(first, "fallback ok");
++        assert_eq!(primary_calls.load(Ordering::SeqCst), 1);
++        assert_eq!(fallback_calls.load(Ordering::SeqCst), 1);
++        assert!(
++            model_provider.provider_cooldown_active(
++                "openrouter.default::particle-ai/particle-1:free"
++            ),
++            "limited OpenRouter model must enter per-model cooldown"
++        );
++        assert!(
++            !model_provider.provider_cooldown_active(
++                "openrouter.default::nvidia/nemotron-3-ultra-550b-a55b:free"
++            ),
++            "fallback OpenRouter model must stay eligible after primary 429"
++        );
++        assert!(
++            !model_provider.provider_cooldown_active("openrouter.default"),
++            "shared alias key must not be cooled down on OpenRouter pinned 429"
++        );
++
++        let messages = vec![ChatMessage::user("second turn")];
++        let outcome = ProviderDispatch::from_ref(&model_provider)
++            .chat_accounted_outcome(
++                ChatRequest {
++                    messages: &messages,
++                    tools: None,
++                    thinking: None,
++                },
++                "particle-ai/particle-1:free",
++                None,
++            )
++            .await;
++        assert!(outcome.result.is_ok());
++        assert_eq!(
++            primary_calls.load(Ordering::SeqCst),
++            1,
++            "second turn must skip only the cooled-down primary model"
++        );
++        assert_eq!(fallback_calls.load(Ordering::SeqCst), 2);
++        let accepted = outcome
++            .accounting
++            .accepted_route()
++            .expect("accepted route must be recorded on fallback success");
++        assert_eq!(accepted.provider_ref(), "openrouter.default");
++        assert_eq!(accepted.model(), "nvidia/nemotron-3-ultra-550b-a55b:free");
++    }
++
++    #[tokio::test]
++    async fn heimdall_openrouter_terminal_auth_error_still_skips_same_alias_fallbacks() {
++        let primary_calls = Arc::new(AtomicUsize::new(0));
++        let fallback_calls = Arc::new(AtomicUsize::new(0));
++
++        let model_provider = ReliableModelProvider::new_with_entries(
++            "default",
++            vec![
++                ReliableModelProviderEntry::new_pinned(
++                    "openrouter",
++                    "openrouter.default",
++                    "default",
++                    "nvidia/nemotron-3-ultra-550b-a55b:free",
++                    Box::new(MarkerErrorProvider {
++                        calls: Arc::clone(&primary_calls),
++                        error: "HTTP 401 Unauthorized",
++                    }),
++                ),
++                ReliableModelProviderEntry::new_pinned(
++                    "openrouter",
++                    "openrouter.default",
++                    "default",
++                    "particle-ai/particle-1:free",
++                    Box::new(MockModelProvider {
++                        calls: Arc::clone(&fallback_calls),
++                        fail_until_attempt: 0,
++                        response: "should not run",
++                        error: "unused",
++                    }),
++                ),
++            ],
++            3,
++            1,
++        );
++
++        let err = model_provider
++            .simple_chat("hello", "nvidia/nemotron-3-ultra-550b-a55b:free", Some(0.0))
++            .await
++            .expect_err("terminal auth failure must fail fast across same-alias fallbacks");
++        assert!(err.to_string().contains("All model providers/models failed"));
++        assert_eq!(primary_calls.load(Ordering::SeqCst), 1);
++        assert_eq!(fallback_calls.load(Ordering::SeqCst), 0);
++    }
++
++    #[tokio::test]
++    async fn heimdall_non_openrouter_pinned_entries_keep_shared_alias_cooldown() {
++        let primary_calls = Arc::new(AtomicUsize::new(0));
++        let same_alias_fallback_calls = Arc::new(AtomicUsize::new(0));
++        let downstream_calls = Arc::new(AtomicUsize::new(0));
++
++        let model_provider = ReliableModelProvider::new_with_entries(
++            "work",
++            vec![
++                ReliableModelProviderEntry::new_pinned(
++                    "openai",
++                    "openai.work",
++                    "work",
++                    "gpt-6.1-sol",
++                    Box::new(MockModelProvider {
++                        calls: Arc::clone(&primary_calls),
++                        fail_until_attempt: usize::MAX,
++                        response: "never",
++                        error: "HTTP 429 Too Many Requests, Retry-After: 30",
++                    }),
++                ),
++                ReliableModelProviderEntry::new_pinned(
++                    "openai",
++                    "openai.work",
++                    "work",
++                    "gpt-6.1-mini",
++                    Box::new(MockModelProvider {
++                        calls: Arc::clone(&same_alias_fallback_calls),
++                        fail_until_attempt: 0,
++                        response: "should be skipped",
++                        error: "unused",
++                    }),
++                ),
++                ReliableModelProviderEntry::new(
++                    "anthropic",
++                    "anthropic.work",
++                    Box::new(MockModelProvider {
++                        calls: Arc::clone(&downstream_calls),
++                        fail_until_attempt: 0,
++                        response: "downstream ok",
++                        error: "unused",
++                    }),
++                ),
++            ],
++            5,
++            1,
++        );
++
++        let result = model_provider
++            .simple_chat("hello", "gpt-6.1-sol", Some(0.0))
++            .await
++            .unwrap();
++        assert_eq!(result, "downstream ok");
++        assert_eq!(primary_calls.load(Ordering::SeqCst), 1);
++        assert_eq!(same_alias_fallback_calls.load(Ordering::SeqCst), 0);
++        assert_eq!(downstream_calls.load(Ordering::SeqCst), 1);
++        assert!(model_provider.provider_cooldown_active("openai.work"));
++    }
+ }

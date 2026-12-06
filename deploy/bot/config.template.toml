@@ -16,9 +16,9 @@ requires_openai_auth = true
 
 [providers.models.openrouter.default]
 # Conservative capacity for the pinned primary model; fallback_models do not inherit it.
-model = "particle-ai/particle-1:free"
+model = "nvidia/nemotron-3-ultra-550b-a55b:free"
 fallback_models = [
-	"nvidia/nemotron-3-ultra-550b-a55b:free",
+	"particle-ai/particle-1:free",
 	"baidu/ernie-5.5-flash-preview:free",
 	"nvidia/nemotron-3.5-super-vl:free",
 	"openrouter/free",
@@ -49,7 +49,7 @@ model = "gpt-6.1-sol"
 [[model_routes]]
 hint = "openrouter"
 model_provider = "openrouter.default"
-model = "particle-ai/particle-1:free"
+model = "nvidia/nemotron-3-ultra-550b-a55b:free"
 
 [[model_routes]]
 hint = "gemini"
