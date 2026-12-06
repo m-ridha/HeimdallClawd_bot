@@ -99,16 +99,16 @@ async fn heimdall_secret_overrides_reach_native_config_without_persistence() {
     assert_eq!(openrouter.api_key.as_deref(), Some(openrouter_key));
     assert_eq!(
         openrouter.model.as_deref(),
-        Some("nvidia/nemotron-3-ultra-550b-a55b:free")
+        Some("particle-ai/particle-1:free")
     );
     assert_eq!(openrouter.context_window, Some(256_000));
     assert_eq!(openrouter.wire_api, None);
     assert_eq!(
         openrouter.fallback_models,
         vec![
+            "nvidia/nemotron-3-ultra-550b-a55b:free",
+            "baidu/ernie-5.5-flash-preview:free",
             "nvidia/nemotron-3.5-super-vl:free",
-            "google/gemma-4-31b-it:free",
-            "google/gemma-4-26b-a4b-it:free",
             "openrouter/free",
         ]
     );
@@ -120,7 +120,7 @@ async fn heimdall_secret_overrides_reach_native_config_without_persistence() {
     assert_eq!(openrouter_route.model_provider, "openrouter.default");
     assert_eq!(
         openrouter_route.model,
-        "nvidia/nemotron-3-ultra-550b-a55b:free"
+        "particle-ai/particle-1:free"
     );
     let gemini = &config.providers.models.gemini["default"];
     assert_eq!(gemini.base.model.as_deref(), Some("gemini-3.5-flash"));
@@ -226,7 +226,7 @@ async fn heimdall_secret_overrides_reach_native_config_without_persistence() {
     let openrouter_limits = config.resolved_context_limits_for_route(
         "primary",
         "openrouter.default",
-        "nvidia/nemotron-3-ultra-550b-a55b:free",
+        "particle-ai/particle-1:free",
     );
     assert_eq!(openrouter_limits.model_context_window, 256_000);
     assert_eq!(openrouter_limits.context_token_budget, 192_000);
