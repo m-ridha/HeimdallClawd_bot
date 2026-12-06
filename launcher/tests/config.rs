@@ -117,6 +117,7 @@ fn pinned_runtime_accepts_effective_policy_and_secret_overrides() {
             "providers.models.opencode.default.model",
             "deepseek-v4.1-flash",
         ),
+        ("providers.models.opencode.default.context-window", "256000"),
         (
             "providers.models.openrouter.default.model",
             "nvidia/nemotron-3-ultra-550b-a55b:free",
@@ -126,6 +127,7 @@ fn pinned_runtime_accepts_effective_policy_and_secret_overrides() {
             "256000",
         ),
         ("providers.models.gemini.default.model", "gemini-3.5-flash"),
+        ("providers.models.gemini.default.context-window", "256000"),
         ("agents.primary.model-provider", "openrouter.default"),
         ("heartbeat.enabled", "true"),
         ("heartbeat.to", "1001"),
@@ -217,10 +219,9 @@ fn model_choices_preserve_codex_default_and_share_tool_boundary() {
         cfg["providers"]["models"]["opencode"]["default"]["model"].as_str(),
         Some("deepseek-v4.1-flash")
     );
-    assert!(
-        cfg["providers"]["models"]["opencode"]["default"]
-            .get("context_window")
-            .is_none()
+    assert_eq!(
+        cfg["providers"]["models"]["opencode"]["default"]["context_window"].as_integer(),
+        Some(256_000)
     );
     assert_eq!(
         cfg["providers"]["models"]["openrouter"]["default"]["model"].as_str(),
@@ -229,6 +230,11 @@ fn model_choices_preserve_codex_default_and_share_tool_boundary() {
     assert_eq!(
         cfg["providers"]["models"]["openrouter"]["default"]["context_window"].as_integer(),
         Some(256_000)
+    );
+    assert!(
+        cfg["providers"]["models"]["openrouter"]["default"]
+            .get("wire_api")
+            .is_none()
     );
     let openrouter_fallbacks: Vec<&str> =
         cfg["providers"]["models"]["openrouter"]["default"]["fallback_models"]
@@ -240,9 +246,9 @@ fn model_choices_preserve_codex_default_and_share_tool_boundary() {
     assert_eq!(
         openrouter_fallbacks,
         vec![
-            "cohere/north-mini-code:free",
-            "inclusionai/ling-3.2-flash:free",
+            "nvidia/nemotron-3.5-super-vl:free",
             "google/gemma-4-31b-it:free",
+            "google/gemma-4-26b-a4b-it:free",
             "openrouter/free",
         ]
     );
@@ -255,10 +261,9 @@ fn model_choices_preserve_codex_default_and_share_tool_boundary() {
             .get("auth_mode")
             .is_none()
     );
-    assert!(
-        cfg["providers"]["models"]["gemini"]["default"]
-            .get("context_window")
-            .is_none()
+    assert_eq!(
+        cfg["providers"]["models"]["gemini"]["default"]["context_window"].as_integer(),
+        Some(256_000)
     );
     let routes = cfg["model_routes"].as_array().unwrap();
     assert!(routes.iter().any(|r| r["hint"].as_str() == Some("opencode")
@@ -956,6 +961,7 @@ fn runtime_upgrade_preserves_schema_and_openrouter_default_after_rendering() {
             Some("nvidia/nemotron-3-ultra-550b-a55b:free")
         );
         assert_eq!(openrouter["context_window"].as_integer(), Some(256_000));
+        assert!(openrouter.get("wire_api").is_none());
         let fallbacks: Vec<&str> = openrouter["fallback_models"]
             .as_array()
             .unwrap()
@@ -965,9 +971,9 @@ fn runtime_upgrade_preserves_schema_and_openrouter_default_after_rendering() {
         assert_eq!(
             fallbacks,
             vec![
-                "cohere/north-mini-code:free",
-                "inclusionai/ling-3.2-flash:free",
+                "nvidia/nemotron-3.5-super-vl:free",
                 "google/gemma-4-31b-it:free",
+                "google/gemma-4-26b-a4b-it:free",
                 "openrouter/free",
             ]
         );

@@ -77,6 +77,7 @@ async fn heimdall_secret_overrides_reach_native_config_without_persistence() {
         Some("https://opencode.ai/inference/go/v1")
     );
     assert_eq!(opencode.model.as_deref(), Some("deepseek-v4.1-flash"));
+    assert_eq!(opencode.context_window, Some(256_000));
     let opencode_route = config
         .model_routes
         .iter()
@@ -101,12 +102,13 @@ async fn heimdall_secret_overrides_reach_native_config_without_persistence() {
         Some("nvidia/nemotron-3-ultra-550b-a55b:free")
     );
     assert_eq!(openrouter.context_window, Some(256_000));
+    assert_eq!(openrouter.wire_api, None);
     assert_eq!(
         openrouter.fallback_models,
         vec![
-            "cohere/north-mini-code:free",
-            "inclusionai/ling-3.2-flash:free",
+            "nvidia/nemotron-3.5-super-vl:free",
             "google/gemma-4-31b-it:free",
+            "google/gemma-4-26b-a4b-it:free",
             "openrouter/free",
         ]
     );
@@ -122,6 +124,7 @@ async fn heimdall_secret_overrides_reach_native_config_without_persistence() {
     );
     let gemini = &config.providers.models.gemini["default"];
     assert_eq!(gemini.base.model.as_deref(), Some("gemini-3.5-flash"));
+    assert_eq!(gemini.base.context_window, Some(256_000));
     assert_eq!(gemini.auth_mode, None);
     let gemini_route = config
         .model_routes
@@ -204,10 +207,21 @@ async fn heimdall_secret_overrides_reach_native_config_without_persistence() {
         config.model_provider_context_window_opt("openai.codex", "fixture-other-model"),
         None,
     );
+    let opencode_limits = config.resolved_context_limits_for_route(
+        "primary",
+        "opencode.default",
+        "deepseek-v4.1-flash",
+    );
+    assert_eq!(opencode_limits.model_context_window, 256_000);
+    assert_eq!(opencode_limits.context_token_budget, 192_000);
     assert_eq!(
-        config.model_provider_context_window_opt("opencode.default", "deepseek-v4.1-flash"),
+        opencode_limits.model_context_window_source,
+        zeroclaw_config::schema::ModelContextWindowSource::Configured,
+    );
+    assert_eq!(
+        config.model_provider_context_window_opt("opencode.default", "fixture-other-model"),
         None,
-        "OpenCode must not inherit the Codex capacity",
+        "Non-matching OpenCode models must not inherit the primary configured capacity",
     );
     let openrouter_limits = config.resolved_context_limits_for_route(
         "primary",
@@ -225,10 +239,18 @@ async fn heimdall_secret_overrides_reach_native_config_without_persistence() {
         None,
         "Same-alias fallback models must not borrow the primary configured capacity",
     );
+    let gemini_limits =
+        config.resolved_context_limits_for_route("primary", "gemini.default", "gemini-3.5-flash");
+    assert_eq!(gemini_limits.model_context_window, 256_000);
+    assert_eq!(gemini_limits.context_token_budget, 192_000);
     assert_eq!(
-        config.model_provider_context_window_opt("gemini.default", "gemini-3.5-flash"),
+        gemini_limits.model_context_window_source,
+        zeroclaw_config::schema::ModelContextWindowSource::Configured,
+    );
+    assert_eq!(
+        config.model_provider_context_window_opt("gemini.default", "fixture-other-model"),
         None,
-        "The Gemini route must not inherit the Codex capacity",
+        "Non-matching Gemini models must not inherit the primary configured capacity",
     );
     config.save().await.unwrap();
     let saved = std::fs::read_to_string(temp.path().join("config.toml")).unwrap();

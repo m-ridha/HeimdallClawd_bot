@@ -150,6 +150,9 @@ exec "$3" skills install "$4" --bundle managed"#;
 fn execute(tool: &str, name: Option<&str>) -> Result<String, String> {
     use std::os::unix::process::CommandExt;
     let mut cmd = if tool == "install" {
+        let Some(name) = name else {
+            return Err("Skill name is required".to_string());
+        };
         // The cache must exist before Landlock opens it. Upstream skips cloning
         // existing directories, so bootstrap an empty cache inside the same
         // cleared-environment, bounded process group before native installation.
@@ -162,7 +165,7 @@ fn execute(tool: &str, name: Option<&str>) -> Result<String, String> {
             "https://github.com/zeroclaw-labs/zeroclaw-skills",
             "/data/zeroclaw/data/skills-registry",
             "/usr/local/bin/zeroclaw",
-            name.unwrap(),
+            name,
         ]);
         cmd
     } else {
@@ -192,8 +195,14 @@ fn execute(tool: &str, name: Option<&str>) -> Result<String, String> {
         .spawn()
         .map_err(|_| "Skill command failed to start".to_string())?;
     let group = child.id() as i32;
-    let out = child.stdout.take().unwrap();
-    let err = child.stderr.take().unwrap();
+    let (Some(out), Some(err)) = (child.stdout.take(), child.stderr.take()) else {
+        // SAFETY: group is the child session ID established by setsid.
+        unsafe {
+            libc::kill(-group, libc::SIGKILL);
+        }
+        let _ = child.wait();
+        return Err("Skill command pipe capture failed".to_string());
+    };
     let stdout = std::thread::spawn(move || capture(out));
     let stderr = std::thread::spawn(move || capture(err));
     let start = Instant::now();
