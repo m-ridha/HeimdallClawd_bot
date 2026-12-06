@@ -6,10 +6,11 @@ compute; its repository list does not restrict REST calls or native Git.
 
 Use shell for clone/fetch/edit/test/commit/push on a feature branch, then gh pr
 create. Configure HTTPS Git using gh auth setup-git; never put credentials in
-remote URLs or run gh auth token. Rust/Cargo/rustfmt/Clippy, Bash, Python 3,
-curl, jq, Node/npm and SSH are installed. Root commands use sudo -n. System
-package changes are ephemeral; maintain durable dependencies in Dockerfiles.
-Heavy builds can exceed Trial RAM/disk even with root access.
+remote URLs or run gh auth token. Rust/Cargo/rustfmt/Clippy, Go 1.27, slop-chop, GCC,
+Bash, Python 3, curl, jq, ripgrep, Node/npm, ffmpeg, edge-tts and SSH are installed.
+Root commands use sudo -n. System package changes are ephemeral; maintain durable
+dependencies in Dockerfiles. Heavy builds can exceed container RAM/disk (8 GB RAM /
+1 GB ephemeral / 5000 MB persistent) even with root access.
 
 ## Setup
 

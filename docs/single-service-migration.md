@@ -8,11 +8,11 @@ This document is a procedure, not evidence that production has been migrated.
 
 ## Resources
 
-The single-service IaC configures a 2 shared-vCPU / 1,000,000,000-byte RAM
-ceiling, one replica, sleeping disabled and the existing 500-MB /data volume.
-Removing a service does not merge storage allowances. Trial allows a 0.5-GB volume,
-1-GB ephemeral storage and 4-GB image; Free after Trial has lower compute ceilings.
-The account's actual plan and Full/Limited Trial status need operator confirmation.
+The current IaC (`railway.py`) configures an `8` vCPU / `8,000,000,000`-byte
+RAM ceiling, one replica, sleeping disabled and the `5000`-MB `/data` volume
+(`heimdall-data`). (Earlier Trial IaC started at 2 shared-vCPU / 1 GB RAM / 500 MB.)
+Removing a service does not merge storage allowances. Free after Trial has lower compute
+ceilings. The account's actual plan and Full/Limited Trial status need operator confirmation.
 Limited Trial outbound restrictions cannot be bypassed by root or configuration.
 
 Toolchains reside in image layers; project files use the persistent volume.
@@ -28,35 +28,63 @@ References: [plans](https://docs.railway.com/pricing/plans),
 
 ## Preserve files before retirement
 
-1. Pause operator jobs and scheduled work that can write the old workspace.
-   Use recovery mode for the main service if needed; do not clear event ledgers
-   or replay reserved/uncertain email admissions.
-2. Download a private backup of the agent volume and the old executor workspace
-   outside this repository. Railway CLI 5.68.0 supports volume files download:
-   inspect `railway volume files download --help`, select explicit project,
-   environment and volume IDs, and download to a new private local directory.
-   Do not print file contents or upload backups to Actions/release assets.
-3. Verify download completeness and regular-file checksums; inspect symlinks,
-   file modes, total bytes and names before importing. The destination is
-   /data/zeroclaw/agents/primary/workspace, not the old /data/workspace.
-   Preserve existing destination files and managed instructions; import first
-   into a separate migration directory rather than overwriting collisions.
-4. Upload the reviewed files using Railway volume files upload, or transfer a
-   private verified archive and extract it through the service console. Do not
-   extract arbitrary absolute/traversal paths. Restore service ownership (UID/GID
-   1000) for imported project files only after checking their paths; do not
-   recursively chown the whole volume or follow symlinks.
-5. Verify checksums in the destination and keep the independent backup. Leave
-   the retired volume intact until the new service and required files are tested.
+1. Put the main service into recovery mode (`HEIMDALL_RECOVERY=1`, redeployed per
+   [recovery](operations.md#authentication-and-storage-recovery)) before
+   downloading `heimdall-data`. Recovery stops both ZeroClaw (all SQLite writers
+   under `/data/zeroclaw/data/`) and AgentMail ingress (`agentmail-state.json`) so
+   the volume download captures a consistent snapshot without requiring an
+   installed `sqlite3` CLI or uncoordinated online copies. If a retired executor
+   workspace still exists, pause operator jobs and scheduled work that write to it
+   as well. Do not clear event ledgers or replay reserved/uncertain email
+   admissions.
+2. Download a private backup of `heimdall-data` outside this repository using Railway
+   CLI 5.68.0 (`railway volume files download --help`, selecting explicit project,
+   environment and volume IDs) into a new private local directory. Verify download
+   completeness and regular-file checksums; never print file contents or upload
+   backups to Actions/release assets.
+3. **Migration-only (skip once the retired executor volume has been removed):** if
+   migrating an environment where the old executor workspace volume still exists,
+   separately download its workspace files to a private local directory with
+   `railway volume files download` and inspect symlinks, file modes, total bytes,
+   names and regular-file checksums before importing.
+4. **Migration-only (skip when no retired executor workspace exists):** import
+   reviewed executor workspace files toward `/data/zeroclaw/agents/primary/workspace`
+   (not the old `/data/workspace`), staging them first into a fresh non-symlinked
+   migration directory (for example,
+   `/data/zeroclaw/agents/primary/workspace/migrated-executor-<timestamp>/`) rather
+   than overwriting collisions.
+5. **Migration-only (skip when no retired executor workspace exists):** upload
+   reviewed files into that staging directory using `railway volume files upload`,
+   or transfer a verified archive and extract it into that staging directory
+   through the service console only after inspecting its manifest and rejecting
+   any archive containing absolute paths, traversal paths (`..`), symlinks, or hard
+   links (extracting without following existing destination links). Restore
+   service ownership (`UID`/`GID 1000`) only for checked staged paths; do not
+   recursively `chown` the whole volume or follow symlinks.
+6. **Migration-only (skip when no retired executor workspace exists):** move or copy
+   reviewed files from
+   `/data/zeroclaw/agents/primary/workspace/migrated-executor-<timestamp>/` into
+   `/data/zeroclaw/agents/primary/workspace` using no-clobber semantics (`mv -n` or
+   `cp -n` after checking collisions without overwriting or following destination
+   symlinks) so existing destination files, `USER.md`, and managed instructions
+   (`TOOLS.md`, `IDENTITY.md`) are preserved. Resolve any colliding filenames
+   manually before removing the empty staging directory.
+7. Verify checksums of the placed files in `/data/zeroclaw/agents/primary/workspace`
+   (if migrating) and retain the independent private backup. Exit recovery mode
+   (`HEIMDALL_RECOVERY` removed or `0`, then redeployed so ZeroClaw and Telegram
+   start) before testing the running service and required files; where a retired
+   executor volume is still being migrated, leave it intact until those live
+   checks succeed.
 
 ## One-time infrastructure transition
 
-The target IaC removes the old service but deliberately retains the old named
-volume as unattached migration storage. This will produce destructive service/
-attachment changes. The normal release workflow has no destructive override and
-must not be weakened to force this through. Review and complete that one-time
-maintenance after verified backup/import, before publishing the new release.
-If the plan proposes volume deletion/shrinkage, stop and correct it.
+Historical note: the one-time IaC migration removed the old executor service and
+temporarily retained its unattached volume as migration storage before removing that
+retired volume declaration once migration finished; `.railway/railway.py` now declares
+only `heimdallclawd` and `heimdall-data`. That original cutover could produce destructive
+service/attachment changes, so the normal release workflow has no destructive override and
+must not be weakened to force destructive plans through. If any plan proposes volume
+deletion/shrinkage, stop and correct it.
 
 Do not apply production infrastructure or delete live resources merely to test
 this PR. After migration, retiring the retained volume is a separately reviewed
