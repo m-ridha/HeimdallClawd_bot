@@ -109,7 +109,9 @@ from the implementation. Python uses unittest with patched I/O and clocks.
   persisted privately on /data; do not export its auth files. Startup validates
   ChatGPT sign-in; there is no automatic paid/API-key provider fallback.
 - GitHub uses one raw GITHUB_TOKEN. Native gh reads it from the shell environment;
-  HTTP requests use the github alias. AgentMail uses full AGENTMAIL_AUTHORIZATION.
+  HTTP requests use the github alias. AgentMail uses full AGENTMAIL_AUTHORIZATION
+  (`agentmail` alias). OpenRouter uses `ZEROCLAW_providers__models__openrouter__default__api_key`
+  (launcher derives `HEIMDALL_OPENROUTER_AUTHORIZATION` for the `openrouter_key` alias).
   Keep named HTTP secrets bound to exact approved TLS origins. Public web guards
   remain active even though native shell has broader network access.
 - Tool grants are explicit: configured/compiled does not mean granted or usable.
@@ -194,13 +196,13 @@ Do not require sudo elevation in Docker build steps: builders can set
 sudo checks; verify live privilege behavior after deployment. See
 [privilege checks](docs/releases.md#build-time-and-runtime-privilege-checks).
 
-IaC owns the main service and retained migration storage; preserve variables
-unmanaged, disconnected repository source, one replica, sleeping policy and the
-pinned placement/resource/volume settings. Keep infrastructure frugal; resource
-limits are not reservations or guarantees that a build fits. A volume is not a
-backup. Never delete retained storage, shrink/detach volumes, apply IaC, upload or
-redeploy production without task authorization. Inspect destructive plans and
-stop for explicit review; no destructive override belongs in automatic releases.
+IaC owns the main service (`heimdallclawd`) and its persistent `heimdall-data`
+volume; preserve variables unmanaged, disconnected repository source, one replica,
+sleeping policy and the pinned placement/resource/volume settings. Keep infrastructure
+frugal; resource limits are not reservations or guarantees that a build fits. A volume
+is not a backup. Never delete retained storage, shrink/detach volumes, apply IaC, upload
+or redeploy production without task authorization. Inspect destructive plans and stop
+for explicit review; no destructive override belongs in automatic releases.
 
 RAILWAY_TOKEN stays a production-scoped project-token secret. Keep sanitized
 preflight and explicit User-Agent; do not add railway link to release flow or

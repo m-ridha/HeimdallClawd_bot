@@ -8,11 +8,11 @@ This document is a procedure, not evidence that production has been migrated.
 
 ## Resources
 
-The single-service IaC configures a 2 shared-vCPU / 1,000,000,000-byte RAM
-ceiling, one replica, sleeping disabled and the existing 500-MB /data volume.
-Removing a service does not merge storage allowances. Trial allows a 0.5-GB volume,
-1-GB ephemeral storage and 4-GB image; Free after Trial has lower compute ceilings.
-The account's actual plan and Full/Limited Trial status need operator confirmation.
+The current IaC (`railway.py`) configures an `8` vCPU / `8,000,000,000`-byte
+RAM ceiling, one replica, sleeping disabled and the `5000`-MB `/data` volume
+(`heimdall-data`). (Earlier Trial IaC started at 2 shared-vCPU / 1 GB RAM / 500 MB.)
+Removing a service does not merge storage allowances. Free after Trial has lower compute
+ceilings. The account's actual plan and Full/Limited Trial status need operator confirmation.
 Limited Trial outbound restrictions cannot be bypassed by root or configuration.
 
 Toolchains reside in image layers; project files use the persistent volume.
@@ -51,12 +51,13 @@ References: [plans](https://docs.railway.com/pricing/plans),
 
 ## One-time infrastructure transition
 
-The target IaC removes the old service but deliberately retains the old named
-volume as unattached migration storage. This will produce destructive service/
-attachment changes. The normal release workflow has no destructive override and
-must not be weakened to force this through. Review and complete that one-time
-maintenance after verified backup/import, before publishing the new release.
-If the plan proposes volume deletion/shrinkage, stop and correct it.
+Historical note: the one-time IaC migration removed the old executor service and
+temporarily retained its unattached volume as migration storage before removing that
+retired volume declaration once migration finished; `.railway/railway.py` now declares
+only `heimdallclawd` and `heimdall-data`. That original cutover could produce destructive
+service/attachment changes, so the normal release workflow has no destructive override and
+must not be weakened to force destructive plans through. If any plan proposes volume
+deletion/shrinkage, stop and correct it.
 
 Do not apply production infrastructure or delete live resources merely to test
 this PR. After migration, retiring the retained volume is a separately reviewed

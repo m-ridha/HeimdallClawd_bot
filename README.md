@@ -8,7 +8,7 @@ These capabilities describe repository configuration; the deployed release can d
 
 - Private Telegram chats only. The owner (`TELEGRAM_OWNER_ID`) is always allowed; add more users with `TELEGRAM_ALLOWED_USER_IDS`. Additional permitted users are fully trusted operators: they share the workspace, accessible memory/sessions and configured credentialed tools. See the [privilege model](docs/operations.md#trusted-telegram-users) before adding anyone.
 - OpenRouter (`nvidia/nemotron-3-ultra-550b-a55b:free` with curated `:free` fallback models on `openrouter.default`) is the initial model provider in the config template, with OpenCode (`deepseek-v4.1-flash` on `opencode.default`, pinned to `https://opencode.ai/inference/go/v1`), ChatGPT subscription sign-in (`gpt-6.1-sol` on `openai.codex`), and Gemini (`gemini-3.5-flash` on `gemini.default`) routes. Switch in Telegram with `/model openrouter`, `/model opencode`, `/model codex` and `/model gemini`. Other providers are added with native `ZEROCLAW_...` environment overrides and are not enabled by default.
-- Native shell/filesystem/Git, internet access, and passwordless sudo root execution. The main image includes gh, Python 3, curl, jq, Node/npm, Bash, SSH, and pinned Rust/Cargo/rustfmt/Clippy.
+- Native shell/filesystem/Git, internet access, and passwordless sudo root execution. The main image includes gh, Python 3, curl, jq, ripgrep, Node/npm, Bash, SSH, GCC, Go 1.27, slop-chop, ffmpeg, edge-tts, and pinned Rust/Cargo/rustfmt/Clippy.
 - Tavily web search, bounded web fetch and HTTP requests, and a Lynx text browser. Tavily is search, not an interactive browser.
 - Scheduled agent tasks (reminders, recurring reports), SOPs and permitted multi-step pipelines.
 - Named skills from the official ZeroClaw registry through restricted `skills__install` and `skills__list` tools. Skill commands execute locally under native policy.
@@ -23,7 +23,7 @@ Release deployment is automatic only when a stable GitHub Release is published. 
 
 ```text
 Telegram / paired dashboard / signed email → heimdallclawd (launcher → ZeroClaw)
-                                              /data persistent volume (500 MB)
+                                              /data persistent volume (5000 MB)
                                               native tools + internet + sudo root
 ```
 
@@ -32,7 +32,7 @@ Telegram / paired dashboard / signed email → heimdallclawd (launcher → ZeroC
 | `launcher/` | Rust startup wrapper: validates the owner/allowlist, renders non-secret config, checks ChatGPT auth, starts ZeroClaw, and hosts the skills, transfer, Codespaces and email-filter stdio servers |
 | `deploy/bot/` | Dockerfiles, ZeroClaw config template, pinned runtime lock and checksums, maintained patches, managed agent instructions (`TOOLS.md`, `IDENTITY.md`), licenses |
 | `deploy/tests/` | integration tests installed into the pinned ZeroClaw source during the build |
-| `.railway/` | Python infrastructure definition for main service and volumes |
+| `.railway/` | Python infrastructure definition for the main service and persistent volume |
 | `.github/workflows/` | Reusable build/verify workflow and the published-release deployment workflow |
 | `tools/`, `tools/tests/` | Release packaging, deployment and token-scope scripts with their unit tests |
 | `docs/` | Operations, releases, IaC, capabilities, verification and project walkthrough |
@@ -83,6 +83,9 @@ Deployment-specific values and secrets live in Railway variables. Shared non-sec
 | heimdallclawd | `ZEROCLAW_web_search__tavily_api_key` | Optional Tavily key |
 | heimdallclawd | `ZEROCLAW_providers__models__openrouter__default__api_key` | API key for the initial `openrouter.default` (`nvidia/nemotron-3-ultra-550b-a55b:free` + `:free` fallback chain) route |
 | heimdallclawd | `ZEROCLAW_providers__models__opencode__default__api_key` | Optional key for the `opencode.default` (`deepseek-v4.1-flash`) route (enable **Global** in OpenCode Console **Settings → Privacy → Regions**) |
+| heimdallclawd | `ZEROCLAW_providers__models__gemini__default__api_key` | Optional Google AI Studio key for `/model gemini` (`gemini-3.5-flash`) |
+| heimdallclawd | `ZEROCLAW_providers__transcription__deepgram__voice__api_key` | Optional Deepgram key for voice/audio transcription (`nova-3`) |
+| heimdallclawd | `ZEROCLAW_memory__embedding_api_key` | Optional Cohere key for semantic memory embeddings (`embed-v5.0-fast`) |
 | heimdallclawd | `GITHUB_TOKEN` | Optional raw GitHub token for native gh/Git, HTTP requests and Codespaces; no `Bearer` prefix |
 | heimdallclawd | `HEIMDALL_CODESPACE_REPOS` | Comma-separated `owner/repo` list, or standalone `*` for GitHub-authorized repositories; see [GitHub setup](docs/operations.md#github-access) |
 | heimdallclawd | `AGENTMAIL_AUTHORIZATION` | Optional full `Bearer ...` value for the AgentMail secret reference |

@@ -13,8 +13,8 @@ Infrastructure is authored in [`.railway/railway.py`](../.railway/railway.py) us
 
 The published stable-release workflow verifies the project token, generates a plan with `--file .railway/railway.py`, then applies that exact plan without a destructive confirmation flag. The agent upload has an exact-deployment health check. Do not apply or redeploy production outside an explicitly authorized task. A destructive plan must stop for review; never detach/shrink a volume or delete a service to make a plan pass.
 
-Keep variables unmanaged, repository sources disconnected, one replica per service, sleeping disabled, and existing placement, resource limits and volume attachments. `tools/tests/test_iac.py` pins these settings. Generated agent domains remain platform-managed; the retired service must be migrated before its removal. Infrastructure changes do not speed Rust compilation.
+Keep variables unmanaged, repository sources disconnected, one replica per service, sleeping disabled, and existing placement, resource limits (`8` vCPU / `8` GB RAM) and `heimdall-data` (`5000` MB) volume attachments. `tools/tests/test_iac.py` pins these settings. Generated agent domains remain platform-managed; `.railway/railway.py` defines only `heimdallclawd` and `heimdall-data`. Infrastructure changes do not speed Rust compilation.
 
 The original migration and observed production checks are historical evidence in [verification](verification.md#failed-build-correction-and-python-iac-migration), not proof that the current environment has no drift.
 
-See [single-service migration](single-service-migration.md) before publishing the first single-service release.
+See [single-service migration](single-service-migration.md) for the historical transition record and volume backup procedure.
