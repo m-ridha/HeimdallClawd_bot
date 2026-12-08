@@ -4,6 +4,31 @@ This is a historical evidence log, not a current deployment checklist. Each entr
 
 For present behavior use [operations](operations.md), [capabilities](capabilities.md), the template and tests. For a rollout, establish the exact deployed commit and perform the relevant [acceptance checks](capabilities.md#live-verification-after-publishing-a-release); a historical passing build or a merged PR does not establish current live behavior. Historical checks are not rerun merely by updating this record.
 
+## Recovery contract retry in build validation — 2026-12-09
+
+[Build validation](https://github.com/m-ridha/HeimdallClawd_bot/actions/runs/48175062820)
+of `7648552` failed in the `launcher-validation` stage of `deploy/bot/Dockerfile`
+(`RUN cargo test --locked`), not in the runtime compile or contract stages:
+`recovery_starts_without_credentials_and_only_exposes_labeled_health` panicked at
+`launcher/tests/startup.rs:122` with `ConnectionReset`. A build-only rerun of the
+same SHA ([48178704189](https://github.com/m-ridha/HeimdallClawd_bot/actions/runs/48178704189))
+executed that test again and passed, and it passed 50 consecutive local runs before
+the change, so the failure did not reproduce from source. The two commits since the
+last green build only bump `sha2` and `actions/setup-node`. `pr-checks.yml` skips
+this root-only test, so the Docker stage is its only coverage.
+
+The test now retries a reset, aborted, broken-pipe or empty loopback exchange within
+its existing five-second deadline and reports the child's exit status first; the
+status, body and secret-echo assertions are unchanged. A negative mutation that
+returns from `respond` before replying failed after 5.00 s with
+`recovery reset the connection: ... on /health`. The hardened check passed another
+50 consecutive local runs. All 119 portable launcher tests, strict launcher Clippy,
+formatting and 34 Python checks (three skipped) pass locally on macOS.
+[Native Linux validation](https://github.com/m-ridha/HeimdallClawd_bot/actions/runs/48185700894)
+of `4bc9581` rebuilt the launcher-validation stage and passed the test. The loopback
+reset itself was neither reproduced nor explained at kernel level; the retry bounds
+it without asserting a production server defect.
+
 ## Diagnostic privacy and cryptographic dependencies — 2026-10-25
 
 The pinned runtime's tool preparation and completion paths log legacy arguments,
