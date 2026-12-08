@@ -1,6 +1,6 @@
 use std::{
     ffi::OsStr,
-    io::{Read, Write},
+    io::{self, Read, Write},
     net::{TcpListener, TcpStream},
     os::unix::ffi::OsStrExt,
     process::{Child, Command, Stdio},
@@ -103,26 +103,61 @@ fn recovery_starts_without_credentials_and_only_exposes_labeled_health() {
         ("/health", "200 OK", "recovery\n"),
         ("/", "503 Service Unavailable", "bot offline: recovery\n"),
     ] {
-        let mut stream = loop {
-            if let Ok(stream) = TcpStream::connect(("::1", port)) {
-                break stream;
-            }
-            assert!(
-                process.0.try_wait().unwrap().is_none(),
-                "recovery exited before health"
-            );
-            assert!(Instant::now() < deadline, "recovery failed to listen");
-            std::thread::sleep(Duration::from_millis(10));
-        };
-        stream
-            .set_read_timeout(Some(Duration::from_secs(3)))
-            .unwrap();
-        write!(stream, "GET {path} HTTP/1.1\r\nHost: localhost\r\n\r\n").unwrap();
-        let mut reply = String::new();
-        stream.read_to_string(&mut reply).unwrap();
+        let reply = request(port, path, &mut process, deadline);
         assert!(reply.starts_with(&format!("HTTP/1.1 {status}")));
         assert!(reply.ends_with(body));
         assert!(!reply.contains("synthetic-invalid-secret"));
+    }
+}
+
+// The recovery listener is a short-lived child on a reserved loopback port, and
+// a kernel-level transport race can reset the connection before the request is
+// read. Retry the whole request while the deadline holds; a listener that never
+// replies still fails this test.
+fn request(port: u16, path: &str, process: &mut Process, deadline: Instant) -> String {
+    loop {
+        let failure = match exchange(port, path, process, deadline) {
+            Ok(reply) if !reply.is_empty() => return reply,
+            Ok(_) => "closed without a reply".to_string(),
+            Err(error)
+                if matches!(
+                    error.kind(),
+                    io::ErrorKind::ConnectionReset
+                        | io::ErrorKind::ConnectionAborted
+                        | io::ErrorKind::BrokenPipe
+                ) =>
+            {
+                format!("reset the connection: {error}")
+            }
+            Err(error) => panic!("recovery request {path} failed: {error}"),
+        };
+        if let Some(status) = process.0.try_wait().unwrap() {
+            panic!("recovery exited with {status} while answering {path}");
+        }
+        assert!(Instant::now() < deadline, "recovery {failure} on {path}");
+    }
+}
+
+fn exchange(port: u16, path: &str, process: &mut Process, deadline: Instant) -> io::Result<String> {
+    let mut stream = connect(port, process, deadline);
+    stream.set_read_timeout(Some(Duration::from_secs(3)))?;
+    write!(stream, "GET {path} HTTP/1.1\r\nHost: localhost\r\n\r\n")?;
+    let mut reply = String::new();
+    stream.read_to_string(&mut reply)?;
+    Ok(reply)
+}
+
+fn connect(port: u16, process: &mut Process, deadline: Instant) -> TcpStream {
+    loop {
+        if let Ok(stream) = TcpStream::connect(("::1", port)) {
+            return stream;
+        }
+        assert!(
+            process.0.try_wait().unwrap().is_none(),
+            "recovery exited before health"
+        );
+        assert!(Instant::now() < deadline, "recovery failed to listen");
+        std::thread::sleep(Duration::from_millis(10));
     }
 }
 
