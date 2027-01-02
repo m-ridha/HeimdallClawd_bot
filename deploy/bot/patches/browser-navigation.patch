@@ -402,13 +402,12 @@ index 04033a4..aaeacfb 100644
          )
          .unwrap();
 
-@@ -4976,7 +5138,8 @@ mod tests {
+@@ -4976,6 +5138,7 @@ mod tests {
                  config,
                  60,
                  Vec::new(),
--            )
-+            Vec::new(),
-+        )
++                Vec::new(),
+             )
              .unwrap();
 
              let target = ws.join("shot.png");
