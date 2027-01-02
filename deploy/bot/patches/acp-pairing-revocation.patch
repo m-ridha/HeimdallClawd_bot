@@ -1,5 +1,5 @@
 diff --git a/crates/zeroclaw-channels/src/orchestrator/acp_server.rs b/crates/zeroclaw-channels/src/orchestrator/acp_server.rs
-index 9ea6f62..33c90d3 100644
+index 9ea6f62..e52af30 100644
 --- a/crates/zeroclaw-channels/src/orchestrator/acp_server.rs
 +++ b/crates/zeroclaw-channels/src/orchestrator/acp_server.rs
 @@ -204,7 +204,70 @@ enum ConfigSource {
@@ -200,21 +200,20 @@ index 9ea6f62..33c90d3 100644
              loading.remove(&session_id);
              sessions.insert(
                  session_id.clone(),
-@@ -1446,8 +1569,12 @@ impl AcpServer {
+@@ -1446,8 +1569,11 @@ impl AcpServer {
          })?;
          let id = session_id.to_owned();
          let persisted_name = name.to_owned();
 +        let pairing = self.connection_pairing.clone();
          let result = tokio::task::spawn_blocking(move || {
 -            store.rename_session_authorized(&id, &persisted_name, None, |_| Ok(()))
-+            store.rename_session_authorized(&id, &persisted_name, None, |_| {
-+                hold_connection_pairing(pairing.as_ref())
-+                    .map_err(|error| anyhow::anyhow!(error.message))
-+            })
++            let held = hold_connection_pairing(pairing.as_ref())
++                .map_err(|error| anyhow::anyhow!(error.message))?;
++            store.rename_session_authorized(&id, &persisted_name, None, move |_| Ok(held))
          })
          .await;
          match result {
-@@ -1457,11 +1584,17 @@ impl AcpServer {
+@@ -1457,11 +1583,17 @@ impl AcpServer {
                  message: "Session cannot be renamed".into(),
                  data: None,
              }),
@@ -237,7 +236,7 @@ index 9ea6f62..33c90d3 100644
          }
      }
 
-@@ -1517,6 +1650,7 @@ impl AcpServer {
+@@ -1517,6 +1649,7 @@ impl AcpServer {
          let mut restore_gate = self.restore_gate(&session_id);
          let finalize_gate = self.session_gate(&session_id);
          let _finalize_guard = finalize_gate.lock().await;
@@ -245,7 +244,7 @@ index 9ea6f62..33c90d3 100644
 
          // Atomically check and reserve the session slot
          {
-@@ -1562,6 +1696,7 @@ impl AcpServer {
+@@ -1562,6 +1695,7 @@ impl AcpServer {
                      data: None,
                  });
              }
@@ -253,7 +252,7 @@ index 9ea6f62..33c90d3 100644
              loading.insert(session_id.clone());
          }
 
-@@ -1738,14 +1873,12 @@ impl AcpServer {
+@@ -1738,14 +1872,12 @@ impl AcpServer {
              }
          };
          let now = Instant::now();
@@ -269,7 +268,7 @@ index 9ea6f62..33c90d3 100644
              sessions.insert(
                  session_id.clone(),
                  Arc::new(Mutex::new(Session {
-@@ -1767,6 +1900,9 @@ impl AcpServer {
+@@ -1767,6 +1899,9 @@ impl AcpServer {
              );
          }
 
@@ -279,7 +278,7 @@ index 9ea6f62..33c90d3 100644
          if let Some(event) = restore_trim_event
              && let Some(notification) = notification_for_turn_event(&session_id, &event)
          {
-@@ -1849,6 +1985,7 @@ impl AcpServer {
+@@ -1849,6 +1984,7 @@ impl AcpServer {
          let mut restore_gate = self.restore_gate(&session_id);
          let finalize_gate = self.session_gate(&session_id);
          let _finalize_guard = finalize_gate.lock().await;
@@ -287,7 +286,7 @@ index 9ea6f62..33c90d3 100644
 
          // Atomically check and reserve the session slot
          {
-@@ -1894,6 +2031,7 @@ impl AcpServer {
+@@ -1894,6 +2030,7 @@ impl AcpServer {
                      data: None,
                  });
              }
@@ -295,7 +294,7 @@ index 9ea6f62..33c90d3 100644
              loading.insert(session_id.clone());
          }
 
-@@ -2030,14 +2168,12 @@ impl AcpServer {
+@@ -2030,14 +2167,12 @@ impl AcpServer {
              }
          };
          let now = Instant::now();
@@ -311,7 +310,7 @@ index 9ea6f62..33c90d3 100644
              sessions.insert(
                  session_id.clone(),
                  Arc::new(Mutex::new(Session {
-@@ -2059,6 +2195,9 @@ impl AcpServer {
+@@ -2059,6 +2194,9 @@ impl AcpServer {
              );
          }
 
@@ -321,7 +320,7 @@ index 9ea6f62..33c90d3 100644
          if let Some(event) = restore_trim_event
              && let Some(notification) = notification_for_turn_event(&session_id, &event)
          {
-@@ -2324,14 +2463,18 @@ impl AcpServer {
+@@ -2324,14 +2462,18 @@ impl AcpServer {
              }
          }
 
@@ -348,7 +347,7 @@ index 9ea6f62..33c90d3 100644
              Ok(prompt) => prompt,
              Err(e) => {
                  // Release the reservation we just took so a bad attachment doesn't
-@@ -2387,6 +2530,7 @@ impl AcpServer {
+@@ -2387,6 +2529,7 @@ impl AcpServer {
          let persist_store = self.store.clone();
          let persist_session_id = session_id.clone();
          let user_prompt_for_consolidation = prompt.clone();
@@ -356,7 +355,7 @@ index 9ea6f62..33c90d3 100644
          let turn_handle = zeroclaw_spawn::spawn!(async move {
              let mut session = session_arc.lock().await;
              let (turn_alias, turn_provider, turn_model) = session.agent.attribution_fields();
-@@ -2412,7 +2556,7 @@ impl AcpServer {
+@@ -2412,7 +2555,7 @@ impl AcpServer {
                      model = %turn_model,
                      channel = "acp",
                  );
@@ -365,7 +364,7 @@ index 9ea6f62..33c90d3 100644
                      Some(session_id_for_task),
                      zeroclaw_runtime::agent::cost::TOOL_LOOP_COST_TRACKING_CONTEXT.scope(
                          cost_context,
-@@ -2421,13 +2565,26 @@ impl AcpServer {
+@@ -2421,13 +2564,26 @@ impl AcpServer {
                              .turn_streamed_with_steering_state(
                                  &prompt,
                                  event_tx,
@@ -395,7 +394,7 @@ index 9ea6f62..33c90d3 100644
              };
              session.last_active = Instant::now();
 
-@@ -4587,6 +4744,366 @@ mod tests {
+@@ -4587,6 +4743,366 @@ mod tests {
      use super::*;
      use async_trait::async_trait;
 
@@ -1325,7 +1324,7 @@ index 9e5f10b..f9d01bd 100644
 +    }
  }
 diff --git a/crates/zeroclaw-gateway/src/ws.rs b/crates/zeroclaw-gateway/src/ws.rs
-index b41b5ca..b6e6c83 100644
+index b41b5ca..9006c26 100644
 --- a/crates/zeroclaw-gateway/src/ws.rs
 +++ b/crates/zeroclaw-gateway/src/ws.rs
 @@ -773,6 +773,24 @@ async fn handle_socket(
@@ -1420,7 +1419,7 @@ index b41b5ca..b6e6c83 100644
                  let client_gone = process_chat_message(
                      &state,
                      &mut agent,
-@@ -2203,37 +2267,90 @@ async fn process_chat_message(
+@@ -2203,37 +2267,84 @@ async fn process_chat_message(
      let forward_fut = async {
          let mut cancel_drained = false;
          let mut client_gone = false;
@@ -1434,11 +1433,6 @@ index b41b5ca..b6e6c83 100644
 -                match send_unless_lost(&mut *sender, $message, &mut *session, state).await {
 -                    Sent::Delivered => {}
 -                    Sent::PeerGone => {
--                        detach_mid_turn(session_key, &turn_id, pending_approvals, pending_asks);
--                        *session = None;
--                        client_gone = true;
--                    }
--                    Sent::SessionLost(code) => {
 +            ($message:expr) => {{
 +                let send_res = tokio::select! {
 +                    biased;
@@ -1449,28 +1443,27 @@ index b41b5ca..b6e6c83 100644
 +                            std::future::pending::<()>().await;
 +                        }
 +                    }, if !revocation_handled => {
++                        // Do not write AUTH_REQUIRED on this sink: dropping the
++                        // interrupted send can leave a frame buffered in SplitSink,
++                        // and another send would flush that frame to the revoked peer.
 +                        revocation_handled = true;
 +                        cancel_token.cancel();
                          detach_mid_turn(session_key, &turn_id, pending_approvals, pending_asks);
+                         *session = None;
+                         client_gone = true;
++                        None
+                     }
+-                    Sent::SessionLost(code) => {
+-                        detach_mid_turn(session_key, &turn_id, pending_approvals, pending_asks);
 -                        *session = None;
 -                        close_with(
 -                            &mut *sender,
 -                            &mut *receiver,
 -                            code,
 -                            "dashboard session ended",
-+                        let err = serde_json::json!({
-+                            "type": "error",
-+                            "message": "Session pairing was revoked",
-+                            "code": "AUTH_REQUIRED"
-+                        });
-+                        let _ = tokio::time::timeout(
-+                            std::time::Duration::from_secs(1),
-+                            sender.send(Message::Text(err.to_string().into())),
-                         )
-                         .await;
-                         client_gone = true;
-+                        None
-+                    }
+-                        )
+-                        .await;
+-                        client_gone = true;
 +                    res = send_unless_lost(&mut *sender, $message, &mut *session, state) => Some(res),
 +                };
 +                if let Some(res) = send_res {
@@ -1527,7 +1520,7 @@ index b41b5ca..b6e6c83 100644
                              _ = cancel_token.cancelled(), if !cancel_drained => {
                                  let drained: Vec<_> = pending_approvals.lock().drain().collect();
                                  drop(drained);
-@@ -2287,6 +2404,27 @@ async fn process_chat_message(
+@@ -2287,6 +2398,27 @@ async fn process_chat_message(
                                      send_to_viewer!(Message::Text(err.to_string().into()));
                                      continue;
                                  };
@@ -1555,7 +1548,7 @@ index b41b5ca..b6e6c83 100644
                                  match parsed["type"].as_str() {
                                      Some("ask_response") if ask_capable => {
                                          if let Some(err) =
-@@ -2378,6 +2516,8 @@ async fn process_chat_message(
+@@ -2378,6 +2510,8 @@ async fn process_chat_message(
                                  send_to_viewer!(Message::Text(frame.to_string().into()));
                                  if !client_gone {
                                      event.delivered();
@@ -1564,7 +1557,7 @@ index b41b5ca..b6e6c83 100644
                                  }
                              }
                              _ = tick_websocket_ping(ping_interval), if !client_gone => {
-@@ -2463,7 +2603,57 @@ async fn process_chat_message(
+@@ -2463,7 +2597,52 @@ async fn process_chat_message(
                                  if client_gone {
                                      continue;
                                  }
@@ -1578,18 +1571,13 @@ index b41b5ca..b6e6c83 100644
 +                                            std::future::pending::<()>().await;
 +                                        }
 +                                    }, if !revocation_handled => {
++                                        // Do not write AUTH_REQUIRED on this sink: dropping the
++                                        // interrupted send can leave a frame buffered in SplitSink,
++                                        // and another send would flush that frame to the revoked peer.
 +                                        revocation_handled = true;
 +                                        cancel_token.cancel();
 +                                        detach_mid_turn(session_key, &turn_id, pending_approvals, pending_asks);
-+                                        let err = serde_json::json!({
-+                                            "type": "error",
-+                                            "message": "Session pairing was revoked",
-+                                            "code": "AUTH_REQUIRED"
-+                                        });
-+                                        let _ = tokio::time::timeout(
-+                                            std::time::Duration::from_secs(1),
-+                                            sender.send(Message::Text(err.to_string().into())),
-+                                        ).await;
++                                        *session = None;
 +                                        client_gone = true;
 +                                        continue;
 +                                    }
@@ -1623,7 +1611,7 @@ index b41b5ca..b6e6c83 100644
                              }
                          }
          }
-@@ -2528,8 +2718,10 @@ async fn process_chat_message(
+@@ -2528,8 +2707,10 @@ async fn process_chat_message(
          }
 
          // Inform the client the turn was aborted
@@ -1636,7 +1624,7 @@ index b41b5ca..b6e6c83 100644
 
          if let Some(ref backend) = state.session_backend
              && backend.session_exists(session_key)
-@@ -3593,6 +3785,19 @@ data: {{\"type\":\"message_stop\"}}\n\n"
+@@ -3593,6 +3774,19 @@ data: {{\"type\":\"message_stop\"}}\n\n"
              Self::spawn_with(None, context, |_| {}).await
          }
 
@@ -1656,7 +1644,7 @@ index b41b5ca..b6e6c83 100644
          /// The same gateway with dashboard sign-in offering `corp` at
          /// `issuer`, under the session layer, with `/auth/sign-out` served.
          async fn spawn_signed_in(issuer: &str) -> Self {
-@@ -3761,9 +3966,15 @@ data: {{\"type\":\"message_stop\"}}\n\n"
+@@ -3761,9 +3955,15 @@ data: {{\"type\":\"message_stop\"}}\n\n"
              let backend = zeroclaw_infra::make_session_backend(&workspace, "sqlite")
                  .expect("sqlite session backend");
              if sign_in.is_none() {
@@ -1672,7 +1660,7 @@ index b41b5ca..b6e6c83 100644
                      ..crate::api::tests::test_state(config)
                  };
                  let gateway_app = Router::new()
-@@ -7059,6 +7270,208 @@ data: {\"type\":\"message_stop\"}\n\n",
+@@ -7059,6 +7259,208 @@ data: {\"type\":\"message_stop\"}\n\n",
          );
      }
 
