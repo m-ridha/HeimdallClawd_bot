@@ -1,8 +1,8 @@
 diff --git a/crates/zeroclaw-providers/src/reliable.rs b/crates/zeroclaw-providers/src/reliable.rs
-index 7dfbefe..628d457 100644
+index dc7bf07..00fb48a 100644
 --- a/crates/zeroclaw-providers/src/reliable.rs
 +++ b/crates/zeroclaw-providers/src/reliable.rs
-@@ -1976,6 +1976,15 @@ impl ReliableModelProviderEntryProvider {
+@@ -2005,6 +2005,15 @@ impl ReliableModelProviderEntryProvider {
              Self::DispatchObservedPinned { pinned_model, .. } => pinned_model,
          }
      }
@@ -16,9 +16,9 @@ index 7dfbefe..628d457 100644
 +        }
 +    }
  }
- 
+
  pub(crate) struct ReliableModelProviderEntry {
-@@ -2076,6 +2085,23 @@ impl ReliableModelProviderEntry {
+@@ -2105,6 +2114,23 @@ impl ReliableModelProviderEntry {
      fn provider(&self) -> &dyn ModelProvider {
          self.provider.as_model_provider()
      }
@@ -40,19 +40,19 @@ index 7dfbefe..628d457 100644
 +        }
 +    }
  }
- 
+
  /// ModelProvider wrapper with retry + auth-key rotation. The model_provider Vec exists
-@@ -2264,7 +2290,8 @@ impl ReliableModelProvider {
+@@ -2298,7 +2324,8 @@ impl ReliableModelProvider {
      }
- 
+
      fn provider_should_skip_for_cooldown(&self, entry: &ReliableModelProviderEntry) -> bool {
 -        self.eligible_provider_count() > 1 && self.provider_cooldown_active(&entry.cooldown_key)
 +        let cooldown_key = entry.rate_limit_cooldown_key();
 +        self.eligible_provider_count() > 1 && self.provider_cooldown_active(&cooldown_key)
      }
- 
+
      /// Admit an entry with its configured retry budget, except for the exact
-@@ -2413,7 +2440,8 @@ impl ReliableModelProvider {
+@@ -2450,7 +2477,8 @@ impl ReliableModelProvider {
          model: &str,
          err: &anyhow::Error,
      ) -> Duration {
@@ -62,7 +62,7 @@ index 7dfbefe..628d457 100644
          ::zeroclaw_log::record!(
              INFO,
              ::zeroclaw_log::Event::new(module_path!(), ::zeroclaw_log::Action::Note).with_attrs(
-@@ -14462,4 +14490,195 @@ mod tests {
+@@ -14701,4 +14729,195 @@ mod tests {
          ));
          assert!(!is_non_retryable(&transient));
      }

@@ -11,17 +11,17 @@ class RuntimePinTests(unittest.TestCase):
     def setUp(self):
         self.lock = json.loads((ROOT / 'deploy/bot/runtime.lock.json').read_text())
 
-    def test_source_archive_is_the_reviewed_090_revision(self):
-        self.assertEqual(self.lock['version'], '0.9.0')
-        self.assertEqual(self.lock['revision'], '6c78ba59bce6a3d5079cf0c0310488770e264ad4')
+    def test_source_archive_is_the_reviewed_091_revision(self):
+        self.assertEqual(self.lock['version'], '0.9.1')
+        self.assertEqual(self.lock['revision'], '3dfe4a2932fcca1ba14b29137ecfdab5639ba048')
         self.assertEqual(
             self.lock['source_url'],
             'https://api.github.com/repos/zeroclaw-labs/zeroclaw/tarball/'
-            '6c78ba59bce6a3d5079cf0c0310488770e264ad4',
+            '3dfe4a2932fcca1ba14b29137ecfdab5639ba048',
         )
         self.assertEqual(
             self.lock['source_sha256'],
-            'f3a5618a8f7361444c743e2c96c4691488bce17970b38ac5f691c4dfb668f342',
+            'b103db8485f5871468e16aeb5fb96b6db53b1e9822234e49bcd5ed05f106fed3',
         )
 
     def test_build_download_and_checksum_match_the_runtime_lock(self):

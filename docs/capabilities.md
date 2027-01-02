@@ -64,5 +64,5 @@ workload fits 8 GB RAM, 1 GB ephemeral storage or 5000 MB persistent storage.
 - [Trusted users](operations.md#trusted-telegram-users)
 - [Recovery](operations.md#authentication-and-storage-recovery)
 - [Narrow subprocess profiles](operations.md#narrow-subprocess-profiles)
-- [Runtime upgrade](operations.md#upgrading-to-zeroclaw-v090)
+- [Runtime upgrade](operations.md#upgrading-to-zeroclaw-v091)
 - [Context budgets](operations.md#context-budgets-and-long-tasks)
