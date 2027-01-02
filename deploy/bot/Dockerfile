@@ -16,14 +16,13 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certifi
 WORKDIR /runtime
 ENV CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_BUILD_JOBS=2 \
     CARGO_PROFILE_RELEASE_LTO=off CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16 CARGO_PROFILE_RELEASE_OPT_LEVEL=1
-RUN curl --fail --location --retry 3 -H 'User-Agent: HeimdallClawd-build' https://api.github.com/repos/zeroclaw-labs/zeroclaw/tarball/6c78ba59bce6a3d5079cf0c0310488770e264ad4 -o /tmp/runtime.tar.gz \
-    && echo 'f3a5618a8f7361444c743e2c96c4691488bce17970b38ac5f691c4dfb668f342  /tmp/runtime.tar.gz' | sha256sum -c - \
+RUN curl --fail --location --retry 3 -H 'User-Agent: HeimdallClawd-build' https://api.github.com/repos/zeroclaw-labs/zeroclaw/tarball/3dfe4a2932fcca1ba14b29137ecfdab5639ba048 -o /tmp/runtime.tar.gz \
+    && echo 'b103db8485f5871468e16aeb5fb96b6db53b1e9822234e49bcd5ed05f106fed3  /tmp/runtime.tar.gz' | sha256sum -c - \
     && tar -xzf /tmp/runtime.tar.gz --strip-components=1 -C /runtime && rm /tmp/runtime.tar.gz
 COPY deploy/bot/patches/private-telegram.patch /tmp/private-telegram.patch
 COPY deploy/bot/patches/telegram-startup.patch /tmp/telegram-startup.patch
 COPY deploy/bot/patches/http-secret-origins.patch /tmp/http-secret-origins.patch
 COPY deploy/bot/patches/http-diagnostics.patch /tmp/http-diagnostics.patch
-COPY deploy/bot/patches/gateway-admin-auth.patch /tmp/gateway-admin-auth.patch
 COPY deploy/bot/patches/sop-workshop-guidance.patch /tmp/sop-workshop-guidance.patch
 COPY deploy/bot/patches/responses-tool-history.patch /tmp/responses-tool-history.patch
 COPY deploy/bot/patches/browser-output.patch /tmp/browser-output.patch
@@ -32,7 +31,7 @@ COPY deploy/bot/patches/browser-navigation.patch /tmp/browser-navigation.patch
 COPY deploy/bot/patches/acp-pairing-revocation.patch /tmp/acp-pairing-revocation.patch
 COPY deploy/bot/patches/eager-read-skill.patch /tmp/eager-read-skill.patch
 COPY deploy/bot/patches/openrouter-model-cooldown.patch /tmp/openrouter-model-cooldown.patch
-RUN patch --fuzz=0 -p1 < /tmp/http-secret-origins.patch && patch --fuzz=0 -p1 < /tmp/http-diagnostics.patch && patch --fuzz=0 -p1 < /tmp/private-telegram.patch && patch --fuzz=0 -p1 < /tmp/telegram-startup.patch && patch --fuzz=0 -p1 < /tmp/gateway-admin-auth.patch && patch --fuzz=0 -p1 < /tmp/sop-workshop-guidance.patch && patch --fuzz=0 -p1 < /tmp/responses-tool-history.patch && patch --fuzz=0 -p1 < /tmp/browser-output.patch && patch --fuzz=0 -p1 < /tmp/tool-log-privacy.patch && patch --fuzz=0 -p1 < /tmp/browser-navigation.patch && patch --fuzz=0 -p1 < /tmp/acp-pairing-revocation.patch && patch --fuzz=0 -p1 < /tmp/eager-read-skill.patch && patch --fuzz=0 -p1 < /tmp/openrouter-model-cooldown.patch
+RUN patch --fuzz=0 -p1 < /tmp/http-secret-origins.patch && patch --fuzz=0 -p1 < /tmp/http-diagnostics.patch && patch --fuzz=0 -p1 < /tmp/private-telegram.patch && patch --fuzz=0 -p1 < /tmp/telegram-startup.patch && patch --fuzz=0 -p1 < /tmp/sop-workshop-guidance.patch && patch --fuzz=0 -p1 < /tmp/responses-tool-history.patch && patch --fuzz=0 -p1 < /tmp/browser-output.patch && patch --fuzz=0 -p1 < /tmp/tool-log-privacy.patch && patch --fuzz=0 -p1 < /tmp/browser-navigation.patch && patch --fuzz=0 -p1 < /tmp/acp-pairing-revocation.patch && patch --fuzz=0 -p1 < /tmp/eager-read-skill.patch && patch --fuzz=0 -p1 < /tmp/openrouter-model-cooldown.patch
 # Build dashboard assets only from the checksum-pinned runtime source.
 FROM node:26-bookworm-slim AS dashboard-node
 FROM runtime-source AS runtime-web
@@ -69,7 +68,7 @@ COPY deploy/tests/config-secrets.rs crates/zeroclaw-config/tests/heimdall_secret
 # read at test runtime, and must not invalidate the expensive test compiler layer.
 RUN cargo test --locked -p zeroclaw-log --test heimdall_tool_privacy --no-run \
     && cargo test --locked -p zeroclaw-channels --no-default-features --features channel-telegram,channel-acp-server --lib heimdall --no-run \
-    && cargo test --locked -p zeroclaw-runtime --no-default-features --features observability-otel --lib heimdall_otel --no-run \
+    && cargo test --locked -p zeroclaw-observability --no-default-features --features observability-otel --lib heimdall_otel --no-run \
     && cargo test --locked -p zeroclaw-providers --lib heimdall --no-run \
     && cargo test --locked -p zeroclaw-gateway --no-default-features --lib heimdall --no-run \
     && cargo test --locked -p zeroclaw-channels --no-default-features --features channel-telegram --test heimdall_logging --test heimdall_transcription --no-run \
@@ -91,7 +90,7 @@ COPY deploy/bot/evals /tmp/heimdall-evals
 ENV HEIMDALL_TEST_DAEMON_VERBOSE=0 HEIMDALL_TEST_TOOLS=/tmp/heimdall-TOOLS.md HEIMDALL_TEST_CONFIG=/tmp/heimdall-config.toml HEIMDALL_TEST_SKILLS_MCP=/usr/local/bin/heimdall-launcher
 RUN cargo test --locked -p zeroclaw-log --test heimdall_tool_privacy \
     && cargo test --locked -p zeroclaw-channels --no-default-features --features channel-telegram,channel-acp-server --lib heimdall \
-    && cargo test --locked -p zeroclaw-runtime --no-default-features --features observability-otel --lib heimdall_otel \
+    && cargo test --locked -p zeroclaw-observability --no-default-features --features observability-otel --lib heimdall_otel \
     && cargo test --locked -p zeroclaw-providers --lib heimdall \
     && cargo test --locked -p zeroclaw-gateway --no-default-features --lib heimdall \
     && cargo test --locked -p zeroclaw-channels --no-default-features --features channel-telegram --test heimdall_logging --test heimdall_transcription \

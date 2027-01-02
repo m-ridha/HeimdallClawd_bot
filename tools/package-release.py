@@ -73,7 +73,6 @@ patch_files = {
     'tool_log_privacy_patch_sha256': 'tool-log-privacy.patch',
     'responses_tool_history_patch_sha256': 'responses-tool-history.patch',
     'sop_workshop_guidance_patch_sha256': 'sop-workshop-guidance.patch',
-    'gateway_admin_auth_patch_sha256': 'gateway-admin-auth.patch',
     'http_diagnostics_patch_sha256': 'http-diagnostics.patch',
     'http_secret_origins_patch_sha256': 'http-secret-origins.patch',
     'browser_navigation_patch_sha256': 'browser-navigation.patch',

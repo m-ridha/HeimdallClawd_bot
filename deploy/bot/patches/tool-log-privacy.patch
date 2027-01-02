@@ -3,7 +3,7 @@
 @@ -545,6 +545,33 @@
      })
  }
- 
+
 +/// Apply the capture opt-out before terminal, export, broadcast or disk sinks.
 +/// Unknown initialization state fails closed. Raw legacy arguments/results are
 +/// never an alternative to the policy-controlled tool_input/tool_output path.
@@ -59,8 +59,8 @@
              None => String::new(),
          }
      }
---- a/crates/zeroclaw-runtime/src/observability/otel.rs
-+++ b/crates/zeroclaw-runtime/src/observability/otel.rs
+--- a/crates/zeroclaw-observability/src/observability/otel.rs
++++ b/crates/zeroclaw-observability/src/observability/otel.rs
 @@ -28,6 +28,7 @@
      /// export boundary (`record_event` + attribute builders) consults a stable
      /// privacy policy that no other observer can overwrite.
@@ -165,8 +165,8 @@
      #[test]
      fn otel_observer_name() {
          let obs = test_observer();
---- a/crates/zeroclaw-runtime/src/observability/mod.rs
-+++ b/crates/zeroclaw-runtime/src/observability/mod.rs
+--- a/crates/zeroclaw-observability/src/observability/mod.rs
++++ b/crates/zeroclaw-observability/src/observability/mod.rs
 @@ -375,7 +375,9 @@
                      config.otel_service_name.as_deref(),
                      config.otel_headers.clone(),

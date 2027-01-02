@@ -90,6 +90,7 @@ session_backend = "sqlite"
 enabled = true
 mention_only = true
 ack_reactions = false
+rich_messages = true
 
 [peer_groups.telegram_home]
 channel = "telegram.home"
@@ -305,6 +306,7 @@ parallel_tools = true
 # Discover built-in schemas on demand; MCP stays eager for remote skill dispatch.
 deferred_builtin_tools = true
 max_tool_result_chars = 70_000
+shell_max_memory_mb = 5120
 
 [runtime_profiles.primary.tool_receipts]
 enabled = true

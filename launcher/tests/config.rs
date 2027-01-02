@@ -828,6 +828,14 @@ fn upgraded_tool_inventory_stays_full_with_bounded_discovery() {
         cfg["runtime_profiles"]["primary"]["deferred_builtin_tools"].as_bool(),
         Some(true)
     );
+    assert_eq!(
+        cfg["channels"]["telegram"]["home"]["rich_messages"].as_bool(),
+        Some(true)
+    );
+    assert_eq!(
+        cfg["runtime_profiles"]["primary"]["shell_max_memory_mb"].as_integer(),
+        Some(5120)
+    );
     assert_eq!(cfg["mcp"]["deferred_loading"].as_bool(), Some(false));
     assert_eq!(cfg["browser"]["automation_enabled"].as_bool(), Some(true));
     for field in ["allowed_tools", "auto_approve"] {

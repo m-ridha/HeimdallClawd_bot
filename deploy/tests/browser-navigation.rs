@@ -92,6 +92,7 @@ async fn check_chromium() {
         format!("http://127.0.0.1:{driver_port}"),
         Some(chrome_binary),
         ComputerUseConfig::default(),
+        60,
         vec!["127.0.0.1".into()],
         // Configured NAT64 translation is covered by the proxy's unit tests;
         // this fixture only has loopback destinations.
@@ -199,6 +200,7 @@ async fn check_nat64_rejection() {
         format!("http://127.0.0.1:{driver_port}"),
         Some(chrome_binary),
         ComputerUseConfig::default(),
+        60,
         vec!["127.0.0.1".into()],
         vec!["2001:67c:2b0:db32:0:1::/96".into()],
     )

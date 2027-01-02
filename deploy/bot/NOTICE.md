@@ -1,6 +1,6 @@
 # Notice
 
-The build uses ZeroClaw v0.9.0, revision 6c78ba59bce6a3d5079cf0c0310488770e264ad4,
+The build uses ZeroClaw v0.9.1, revision 3dfe4a2932fcca1ba14b29137ecfdab5639ba048,
 from <https://github.com/zeroclaw-labs/zeroclaw>, distributed under MIT OR
 Apache-2.0. Both upstream license files accompany the deployment recipe and
 release package. The immutable archive checksum and build features live in
@@ -12,9 +12,11 @@ fuzz before compilation.
 Subscription authentication, provider integration, channel routing, SQLite
 sessions, typed transcription, WIT interface paths, MCP, local skill execution,
 Wasmtime/TLS advisory updates and browser automation use upstream features.
-Upstream v0.9.0 retains the Wasmtime and TLS/crypto advisory fixes (RUSTSEC-2026-0375
-through 0379, 0381 through 0383, 0385 and 0386), so the former `security-dependencies`
-patch is retired. The single-service model does not
+Upstream v0.9.1 retains the Wasmtime 48.0.11, `serde_json`, `lettre`, and
+TLS/crypto advisory fixes and natively enforces trusted-proxy locality checks
+(`request_is_local`) on `/admin/reload`, `/admin/shutdown`, and `/admin/sop/*`,
+so the former `security-dependencies` and `gateway-admin-auth` patches are
+retired. The single-service model does not
 need the former remote-skills or native-child patches. General commands have
 explicitly approved root access; narrow integration profiles do not confine them.
 The browser-output patch adds DNS-pinned HTTP fetching with validation on every
@@ -32,7 +34,6 @@ existing Landlock profile.
 | openrouter-model-cooldown.patch | Scope OpenRouter same-alias `fallback_models` rate-limit cooldowns per pinned model so one upstream HTTP 429 fails over across the remaining fallback models instead of skipping the whole chain, while keeping alias-scoped dispatch attribution and terminal auth short-circuiting. |
 | acp-pairing-revocation.patch | Bind ACP and chat WebSockets to the authenticated token hash, close them on device or global revocation, and recheck live membership when dispatching queued requests, publishing sessions and admitting turns. Cancel admitted turns through native transcript persistence. |
 | eager-read-skill.patch | Keep `read_skill` in `EAGER_BUILTINS` when `deferred_builtin_tools` is enabled so `prompt_injection_mode = "compact"` does not fall back to inlining full `SKILL.md` bodies into the system prompt. |
-| gateway-admin-auth.patch | Treat trusted-proxy requests as remote, requiring current paired authentication and remote-admin policy; proxy loopback must not grant local CLI authority. |
 | sop-workshop-guidance.patch | Correct action-specific parameters and required Markdown syntax without echoing rejected procedure content. Native validation and explicit application remain unchanged. |
 | responses-tool-history.patch | Reconcile retained calls/results, supply unknown-outcome errors for missing outputs and avoid retrying rejected history shapes across OpenAI Responses/Codex. Never rerun tools or rewrite stored sessions. |
 | browser-navigation.patch | Validate open URLs before backend dispatch. Force native Chromium HTTP(S)/WebSocket traffic through a local proxy that checks domains, the configured `security.nat64_prefixes` translations and resolved addresses before dialing the pinned socket; disable implicit loopback bypass and direct UDP. |

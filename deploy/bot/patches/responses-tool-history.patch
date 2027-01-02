@@ -1,9 +1,11 @@
+diff --git a/crates/zeroclaw-providers/src/openai_codex.rs b/crates/zeroclaw-providers/src/openai_codex.rs
+index 243b664..fe85e14 100644
 --- a/crates/zeroclaw-providers/src/openai_codex.rs
 +++ b/crates/zeroclaw-providers/src/openai_codex.rs
-@@ -358,6 +358,37 @@
-     })
- }
-
+@@ -465,6 +465,37 @@ fn split_leading_number(text: &str) -> (Option<u32>, &str) {
+ /// For GPT-6.2+ the joined system prompt becomes a leading developer message
+ /// in `input` (cacheable prefix) and `instructions` is `None`; an empty prompt
+ /// emits neither. Other models keep top-level `instructions`.
 +// Persisted or interrupted histories can contain calls whose results were lost.
 +// Supply an explicit unknown outcome, never a fabricated success or a tool replay.
 +fn complete_responses_tool_pairs(input: Vec<Value>) -> Vec<Value> {
@@ -35,10 +37,10 @@
 +    output
 +}
 +
- pub(crate) fn build_responses_input(messages: &[ChatMessage]) -> (String, Vec<Value>) {
-     let mut system_parts: Vec<&str> = Vec::new();
-     let mut input: Vec<Value> = Vec::new();
-@@ -409,7 +440,23 @@
+ pub(crate) fn build_responses_input(
+     messages: &[ChatMessage],
+     model: &str,
+@@ -519,7 +550,23 @@ pub(crate) fn build_responses_input(
                          .and_then(Value::as_str)
                          .and_then(decode_responses_history_items);
 
@@ -63,7 +65,7 @@
                          if let Some(content) = content
                              && !items
                                  .iter()
-@@ -425,6 +472,11 @@
+@@ -535,6 +582,11 @@ pub(crate) fn build_responses_input(
                          }
 
                          input.extend(items);
@@ -75,18 +77,18 @@
                          continue;
                      }
 
-@@ -488,7 +540,7 @@
+@@ -594,6 +646,8 @@ pub(crate) fn build_responses_input(
          system_parts.join("\n\n")
      };
 
--    (instructions, input)
-+    (instructions, complete_responses_tool_pairs(input))
- }
-
- fn clamp_reasoning_effort(model: &str, effort: &str) -> String {
-@@ -2674,13 +2726,20 @@
++    let mut input = complete_responses_tool_pairs(input);
++
+     if uses_developer_prompt_input(model) {
+         if !instructions.is_empty() {
+             input.insert(
+@@ -3632,13 +3686,20 @@ data: [DONE]
          )];
-         let (_, input) = build_responses_input(&messages);
+         let (_, input) = build_responses_input(&messages, "gpt-5");
 
 -        assert_eq!(input.len(), 2);
 +        assert_eq!(input.len(), 3);
@@ -106,11 +108,10 @@
      }
 
      #[test]
-@@ -2885,4 +2944,156 @@
+@@ -3843,4 +3904,162 @@ data: [DONE]
          let item = build_function_call_item(call);
          assert_eq!(item["arguments"], r#"{"command":"pwd"}"#);
      }
--}
 +
 +    fn heimdall_history_message(ids: &[&str], raw_ids: &[&str]) -> ChatMessage {
 +        let mut items = vec![
@@ -142,7 +143,7 @@
 +                heimdall_history_message(&canonical, &raw),
 +                heimdall_tool_result(canonical[0]),
 +            ];
-+            let (_, input) = build_responses_input(&messages);
++            let (_, input) = build_responses_input(&messages, "gpt-6.1-sol");
 +            let calls: Vec<_> = input
 +                .iter()
 +                .filter(|item| item["type"] == "function_call")
@@ -158,10 +159,13 @@
 +            assert_eq!(outputs[0]["call_id"], canonical[0]);
 +            assert_eq!(outputs[0]["output"], "actual fixture result");
 +        }
-+        let (_, input) = build_responses_input(&[
-+            heimdall_history_message(&[], &["call_removed"]),
-+            ChatMessage::user("Continue"),
-+        ]);
++        let (_, input) = build_responses_input(
++            &[
++                heimdall_history_message(&[], &["call_removed"]),
++                ChatMessage::user("Continue"),
++            ],
++            "gpt-6.1-sol",
++        );
 +        assert!(
 +            input
 +                .iter()
@@ -179,7 +183,7 @@
 +            heimdall_tool_result("call_done"),
 +            ChatMessage::user("Continue"),
 +        ];
-+        let (_, input) = build_responses_input(&messages);
++        let (_, input) = build_responses_input(&messages, "gpt-6.1-sol");
 +        assert_eq!(input.len(), 6);
 +        assert_eq!(input[3]["call_id"], "call_done");
 +        assert_eq!(input[3]["output"], "actual fixture result");
@@ -190,12 +194,15 @@
 +            "ERROR: Tool output is missing from retained history. Execution outcome is unknown; verify external state before retrying any action."
 +        );
 +        assert_eq!(input[5]["role"], "user");
-+        let (_, input) = build_responses_input(&[
-+            heimdall_history_message(&["call_reused"], &["call_reused"]),
-+            ChatMessage::user("New turn"),
-+            heimdall_history_message(&["call_reused"], &["call_reused"]),
-+            heimdall_tool_result("call_reused"),
-+        ]);
++        let (_, input) = build_responses_input(
++            &[
++                heimdall_history_message(&["call_reused"], &["call_reused"]),
++                ChatMessage::user("New turn"),
++                heimdall_history_message(&["call_reused"], &["call_reused"]),
++                heimdall_tool_result("call_reused"),
++            ],
++            "gpt-6.1-sol",
++        );
 +        let outputs: Vec<_> = input
 +            .iter()
 +            .filter(|item| item["type"] == "function_call_output")
@@ -263,10 +270,12 @@
 +        );
 +        server.abort();
 +    }
-+}
+ }
+diff --git a/crates/zeroclaw-providers/src/reliable.rs b/crates/zeroclaw-providers/src/reliable.rs
+index 7148f33..dc7bf07 100644
 --- a/crates/zeroclaw-providers/src/reliable.rs
 +++ b/crates/zeroclaw-providers/src/reliable.rs
-@@ -679,6 +679,19 @@
+@@ -679,6 +679,19 @@ fn embedded_client_status(message: &str) -> Option<u16> {
      embedded_status_code(message, |code| (400..500).contains(&code))
  }
 
@@ -286,18 +295,18 @@
  /// Check if an error is non-retryable (client errors that won't resolve with retries).
  pub fn is_non_retryable(err: &anyhow::Error) -> bool {
      // A provider's typed classification is definitive. Check the full chain
-@@ -704,6 +717,10 @@
-             TurnStopCode::ProviderAuth => return true,
-             _ => {}
+@@ -706,6 +719,10 @@ pub fn is_non_retryable(err: &anyhow::Error) -> bool {
          }
-+    }
-+
-+    if is_missing_tool_output(err) {
-+        return true;
      }
 
++    if is_missing_tool_output(err) {
++        return true;
++    }
++
      // Context window errors are NOT non-retryable — they can be recovered
-@@ -772,7 +789,8 @@
+     // by truncating conversation history, so let the retry loop handle them.
+     if is_context_window_exceeded(err) {
+@@ -772,7 +789,8 @@ pub fn is_non_retryable(err: &anyhow::Error) -> bool {
  /// hints), where the same wording can describe a transient server shed.
  /// Centralising the precedence here means the four arms cannot drift.
  fn is_terminal_provider_failure(err: &anyhow::Error) -> bool {
@@ -307,12 +316,10 @@
          || err.downcast_ref::<AnthropicRefusalError>().is_some()
          || is_non_retryable_rate_limit(err)
          || (is_non_retryable(err) && !is_overloaded(err))
-@@ -1355,6 +1373,15 @@
-
-     if let Some(status) = http_status.filter(|status| http_status_is_authoritative(*status)) {
+@@ -1388,6 +1406,15 @@ fn provider_error_diagnostic(err: &anyhow::Error) -> ProviderErrorDiagnostic {
          return http_status_diagnostic(status, endpoint);
-+    }
-+
+     }
+
 +    if is_missing_tool_output(err) {
 +        return ProviderErrorDiagnostic {
 +            kind: "client_error",
@@ -320,10 +327,12 @@
 +            hint: "tool-call history has a missing result; repair retained history or start a fresh session",
 +            endpoint,
 +        };
-     }
-
++    }
++
      if is_context_window_exceeded(err) {
-@@ -14401,4 +14428,22 @@
+         return ProviderErrorDiagnostic {
+             kind: "context_window",
+@@ -14656,4 +14683,22 @@ mod tests {
          );
          zeroclaw_log::clear_broadcast_hook();
      }

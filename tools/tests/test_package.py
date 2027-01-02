@@ -57,7 +57,7 @@ class PackageTests(unittest.TestCase):
             recorded_patches = {key for key in lock if key.endswith('_patch_sha256')}
             self.assertEqual(recorded_patches, {
                 'responses_tool_history_patch_sha256', 'sop_workshop_guidance_patch_sha256',
-                'gateway_admin_auth_patch_sha256', 'http_diagnostics_patch_sha256',
+                'http_diagnostics_patch_sha256',
                 'http_secret_origins_patch_sha256', 'browser_output_patch_sha256',
                 'private_telegram_patch_sha256', 'telegram_startup_patch_sha256',
                 'tool_log_privacy_patch_sha256', 'browser_navigation_patch_sha256',
@@ -71,13 +71,13 @@ class PackageTests(unittest.TestCase):
             self.assertEqual(lock['browser_output_patch_sha256'], hashlib.sha256((ROOT / 'deploy/bot/patches/browser-output.patch').read_bytes()).hexdigest())
             self.assertEqual(lock['responses_tool_history_patch_sha256'], hashlib.sha256((ROOT / 'deploy/bot/patches/responses-tool-history.patch').read_bytes()).hexdigest())
             self.assertEqual(lock['sop_workshop_guidance_patch_sha256'], hashlib.sha256((ROOT / 'deploy/bot/patches/sop-workshop-guidance.patch').read_bytes()).hexdigest())
-            self.assertEqual(lock['gateway_admin_auth_patch_sha256'], hashlib.sha256((ROOT / 'deploy/bot/patches/gateway-admin-auth.patch').read_bytes()).hexdigest())
             self.assertEqual(lock['http_diagnostics_patch_sha256'], hashlib.sha256((ROOT / 'deploy/bot/patches/http-diagnostics.patch').read_bytes()).hexdigest())
             self.assertEqual(lock['http_secret_origins_patch_sha256'], hashlib.sha256((ROOT / 'deploy/bot/patches/http-secret-origins.patch').read_bytes()).hexdigest())
             self.assertNotIn('webhook_timeout_patch_sha256', lock)
             self.assertNotIn('typed_transcription_patch_sha256', lock)
             self.assertNotIn('wasm_wit_patch_sha256', lock)
             self.assertNotIn('security_dependencies_patch_sha256', lock)
+            self.assertNotIn('gateway_admin_auth_patch_sha256', lock)
             self.assertFalse((output / 'launcher').exists())
             self.assertFalse((output / 'deploy/tests').exists())
             self.assertFalse((output / 'deploy/bot/patches').exists())

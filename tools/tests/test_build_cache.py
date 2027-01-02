@@ -19,7 +19,7 @@ class NativeTestCacheTests(unittest.TestCase):
         self.assertEqual(len(compile_commands), 12)
         self.assertIn('cargo test --locked -p zeroclaw-runtime --no-default-features --features tools-external,tool-project-intel,browser-native --lib heimdall_read_skill --no-run', compile_commands)
         self.assertIn('cargo test --locked -p zeroclaw-log --test heimdall_tool_privacy --no-run', compile_commands)
-        self.assertIn('cargo test --locked -p zeroclaw-runtime --no-default-features --features observability-otel --lib heimdall_otel --no-run', compile_commands)
+        self.assertIn('cargo test --locked -p zeroclaw-observability --no-default-features --features observability-otel --lib heimdall_otel --no-run', compile_commands)
         self.assertIn('cargo test --locked -p zeroclaw-providers --lib heimdall --no-run', compile_commands)
         self.assertIn('cargo test --locked -p zeroclaw-gateway --no-default-features --lib heimdall --no-run', compile_commands)
         self.assertIn('cargo test --locked -p zeroclaw-channels --no-default-features --features channel-telegram,channel-acp-server --lib heimdall --no-run', compile_commands)

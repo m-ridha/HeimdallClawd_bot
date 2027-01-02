@@ -1,11 +1,11 @@
 diff --git a/crates/zeroclaw-channels/src/orchestrator/acp_server.rs b/crates/zeroclaw-channels/src/orchestrator/acp_server.rs
-index 9f2023d..b54fc0d 100644
+index 9ea6f62..b0ce1d6 100644
 --- a/crates/zeroclaw-channels/src/orchestrator/acp_server.rs
 +++ b/crates/zeroclaw-channels/src/orchestrator/acp_server.rs
-@@ -125,7 +125,70 @@ enum ConfigSource {
+@@ -204,7 +204,70 @@ enum ConfigSource {
      Live(zeroclaw_config::live::LiveConfigHandle),
  }
- 
+
 +/// Non-secret identity retained by a paired gateway connection. Stdio and
 +/// explicitly unpaired transports retain their existing trusted behavior.
 +#[derive(Clone)]
@@ -73,7 +73,7 @@ index 9f2023d..b54fc0d 100644
      /// The sole authority for `Config`-backed settings. Managed stdio and
      /// gateway ACP resolve their shared authority's config.
      config_source: ConfigSource,
-@@ -297,6 +360,7 @@ impl AcpServer {
+@@ -391,6 +454,7 @@ impl AcpServer {
          store: Option<Arc<AcpSessionStore>>,
      ) -> Self {
          Self {
@@ -81,10 +81,10 @@ index 9f2023d..b54fc0d 100644
              config_source,
              agent_lifecycle,
              acp_config,
-@@ -315,6 +379,19 @@ impl AcpServer {
+@@ -413,6 +477,19 @@ impl AcpServer {
          }
      }
- 
+
 +    /// Bind only the authenticated digest; never retain the bearer token.
 +    pub fn with_connection_pairing(
 +        mut self,
@@ -101,7 +101,7 @@ index 9f2023d..b54fc0d 100644
      fn config_snapshot(&self) -> Config {
          match &self.config_source {
              ConfigSource::Standalone(config) => config.as_ref().clone(),
-@@ -583,6 +660,9 @@ impl AcpServer {
+@@ -756,6 +833,9 @@ impl AcpServer {
              "ACP server starting (WebSocket/framed mode)"
          );
          while let Some(line) = input_rx.recv().await {
@@ -111,9 +111,9 @@ index 9f2023d..b54fc0d 100644
              let trimmed = line.trim();
              if trimmed.is_empty() {
                  continue;
-@@ -594,6 +674,9 @@ impl AcpServer {
+@@ -767,6 +847,9 @@ impl AcpServer {
      }
- 
+
      async fn process_line(self: &Arc<Self>, trimmed: &str) {
 +        if hold_connection_pairing(self.connection_pairing.as_ref()).is_err() {
 +            return;
@@ -121,7 +121,7 @@ index 9f2023d..b54fc0d 100644
          // First, peek at whether this is a response (has `result` or
          // `error`) to a request *we* sent. Inbound requests/notifications
          // fall through to the JsonRpcRequest path.
-@@ -646,6 +729,13 @@ impl AcpServer {
+@@ -819,6 +902,13 @@ impl AcpServer {
      async fn handle_request(&self, request: JsonRpcRequest) {
          let id = request.id.clone().unwrap_or(Value::Null);
          let is_notification = request.id.is_none();
@@ -132,45 +132,39 @@ index 9f2023d..b54fc0d 100644
 +            }
 +            return;
 +        }
- 
+
          let result = match request.method.as_str() {
              "initialize" => self.handle_initialize(&request.params),
-@@ -971,6 +1061,7 @@ impl AcpServer {
+@@ -1184,6 +1274,7 @@ impl AcpServer {
                      data: None,
                  });
              }
 +            let _held = hold_connection_pairing(self.connection_pairing.as_ref())?;
              loading.insert(session_id.clone());
          }
- 
-@@ -1065,9 +1156,13 @@ impl AcpServer {
+
+@@ -1285,7 +1376,10 @@ impl AcpServer {
              // authenticated gateway principal, so these sessions are stamped
              // with a NULL owner -- visible only to unscoped connections, never
              // to a scoped gateway principal (RFC 7141 F2).
--            let created =
--                tokio::task::spawn_blocking(move || store.create_session(&sid, &alias, &wsd, None))
--                    .await;
 +            let pairing = self.connection_pairing.clone();
-+            let created = tokio::task::spawn_blocking(move || {
+             let created = tokio::task::spawn_blocking(move || {
 +                let _held = hold_connection_pairing(pairing.as_ref())
 +                    .map_err(|error| anyhow::anyhow!(error.message))?;
-+                store.create_session(&sid, &alias, &wsd, None)
-+            })
-+            .await;
-             let error = match created {
-                 Ok(Ok(_)) => None,
-                 Ok(Err(e)) => Some(e.to_string()),
-@@ -1075,6 +1170,9 @@ impl AcpServer {
+                 store.create_session_with_interaction_surface(&sid, &alias, &wsd, surface, None)
+             })
+             .await;
+@@ -1314,6 +1408,9 @@ impl AcpServer {
              };
-             if let Some(detail) = error {
+             if let Some(error) = error {
                  self.loading_sessions.lock().await.remove(&session_id);
 +                if let Err(pairing_err) = hold_connection_pairing(self.connection_pairing.as_ref()) {
 +                    return Err(pairing_err);
 +                }
-                 return Err(RpcError {
-                     code: INTERNAL_ERROR,
-                     message: format!("Failed to persist session: {detail}"),
-@@ -1097,9 +1195,35 @@ impl AcpServer {
+                 return Err(error);
+             }
+         }
+@@ -1332,9 +1429,35 @@ impl AcpServer {
          };
          let now = Instant::now();
          // Atomically insert and release the reservation.
@@ -206,23 +200,23 @@ index 9f2023d..b54fc0d 100644
              loading.remove(&session_id);
              sessions.insert(
                  session_id.clone(),
-@@ -1178,6 +1302,7 @@ impl AcpServer {
+@@ -1517,6 +1640,7 @@ impl AcpServer {
          let mut restore_gate = self.restore_gate(&session_id);
          let finalize_gate = self.session_gate(&session_id);
          let _finalize_guard = finalize_gate.lock().await;
 +        drop(hold_connection_pairing(self.connection_pairing.as_ref())?);
- 
+
          // Atomically check and reserve the session slot
          {
-@@ -1223,6 +1348,7 @@ impl AcpServer {
+@@ -1562,6 +1686,7 @@ impl AcpServer {
                      data: None,
                  });
              }
 +            let _held = hold_connection_pairing(self.connection_pairing.as_ref())?;
              loading.insert(session_id.clone());
          }
- 
-@@ -1408,14 +1534,12 @@ impl AcpServer {
+
+@@ -1738,14 +1863,12 @@ impl AcpServer {
              }
          };
          let now = Instant::now();
@@ -238,33 +232,33 @@ index 9f2023d..b54fc0d 100644
              sessions.insert(
                  session_id.clone(),
                  Arc::new(Mutex::new(Session {
-@@ -1436,6 +1560,9 @@ impl AcpServer {
+@@ -1767,6 +1890,9 @@ impl AcpServer {
              );
          }
- 
+
 +        // Successful publication transfers gate cleanup to `session/close`.
 +        restore_gate.disarm();
 +
          if let Some(event) = restore_trim_event
              && let Some(notification) = notification_for_turn_event(&session_id, &event)
          {
-@@ -1518,6 +1645,7 @@ impl AcpServer {
+@@ -1849,6 +1975,7 @@ impl AcpServer {
          let mut restore_gate = self.restore_gate(&session_id);
          let finalize_gate = self.session_gate(&session_id);
          let _finalize_guard = finalize_gate.lock().await;
 +        drop(hold_connection_pairing(self.connection_pairing.as_ref())?);
- 
+
          // Atomically check and reserve the session slot
          {
-@@ -1563,6 +1691,7 @@ impl AcpServer {
+@@ -1894,6 +2021,7 @@ impl AcpServer {
                      data: None,
                  });
              }
 +            let _held = hold_connection_pairing(self.connection_pairing.as_ref())?;
              loading.insert(session_id.clone());
          }
- 
-@@ -1704,14 +1833,12 @@ impl AcpServer {
+
+@@ -2030,14 +2158,12 @@ impl AcpServer {
              }
          };
          let now = Instant::now();
@@ -280,20 +274,20 @@ index 9f2023d..b54fc0d 100644
              sessions.insert(
                  session_id.clone(),
                  Arc::new(Mutex::new(Session {
-@@ -1732,6 +1859,9 @@ impl AcpServer {
+@@ -2059,6 +2185,9 @@ impl AcpServer {
              );
          }
- 
+
 +        // Successful publication transfers gate cleanup to `session/close`.
 +        restore_gate.disarm();
 +
          if let Some(event) = restore_trim_event
              && let Some(notification) = notification_for_turn_event(&session_id, &event)
          {
-@@ -1966,14 +2096,18 @@ impl AcpServer {
+@@ -2324,14 +2453,18 @@ impl AcpServer {
              }
          }
- 
+
 -        let prompt = match Self::materialize_prompt(
 -            params,
 -            if workspace_dir.is_empty() {
@@ -317,15 +311,15 @@ index 9f2023d..b54fc0d 100644
              Ok(prompt) => prompt,
              Err(e) => {
                  // Release the reservation we just took so a bad attachment doesn't
-@@ -2026,6 +2160,7 @@ impl AcpServer {
-         let session_id_for_task = session_id.clone();
+@@ -2387,6 +2520,7 @@ impl AcpServer {
          let persist_store = self.store.clone();
          let persist_session_id = session_id.clone();
+         let user_prompt_for_consolidation = prompt.clone();
 +        let pairing = self.connection_pairing.clone();
          let turn_handle = zeroclaw_spawn::spawn!(async move {
              let mut session = session_arc.lock().await;
              let (turn_alias, turn_provider, turn_model) = session.agent.attribution_fields();
-@@ -2051,7 +2186,7 @@ impl AcpServer {
+@@ -2412,7 +2546,7 @@ impl AcpServer {
                      model = %turn_model,
                      channel = "acp",
                  );
@@ -334,13 +328,13 @@ index 9f2023d..b54fc0d 100644
                      Some(session_id_for_task),
                      zeroclaw_runtime::agent::cost::TOOL_LOOP_COST_TRACKING_CONTEXT.scope(
                          cost_context,
-@@ -2060,13 +2195,26 @@ impl AcpServer {
+@@ -2421,13 +2555,26 @@ impl AcpServer {
                              .turn_streamed_with_steering_state(
                                  &prompt,
                                  event_tx,
 -                                Some(cancel_token),
 +                                Some(cancel_token.clone()),
-                                 None,
+                                 Some(&mut steering_rx),
                              )
                              .instrument(span),
                      ),
@@ -363,11 +357,11 @@ index 9f2023d..b54fc0d 100644
 +                }
              };
              session.last_active = Instant::now();
- 
-@@ -3922,6 +4070,322 @@ mod tests {
+
+@@ -4587,6 +4734,322 @@ mod tests {
      use super::*;
      use async_trait::async_trait;
- 
+
 +    fn heimdall_paired_server(
 +        cwd: &std::path::Path,
 +    ) -> (
@@ -688,7 +682,7 @@ index 9f2023d..b54fc0d 100644
          let mut bytes = std::io::Cursor::new(Vec::new());
          image::DynamicImage::ImageRgba8(image::RgbaImage::from_pixel(
 diff --git a/crates/zeroclaw-config/src/pairing.rs b/crates/zeroclaw-config/src/pairing.rs
-index af85ff2..98c63f6 100644
+index 17d74bd..9232974 100644
 --- a/crates/zeroclaw-config/src/pairing.rs
 +++ b/crates/zeroclaw-config/src/pairing.rs
 @@ -479,6 +479,8 @@ pub struct PairingGuard {
@@ -711,7 +705,7 @@ index af85ff2..98c63f6 100644
 @@ -1013,22 +1016,38 @@ impl PairingGuard {
          tokens.iter().cloned().collect()
      }
- 
+
 +    /// Wait for this identity to leave the live paired-token set. Subscribe
 +    /// before checking membership so revocation cannot be lost during upgrade.
 +    pub async fn wait_token_revoked(&self, token_hash: &str) {
@@ -729,7 +723,7 @@ index af85ff2..98c63f6 100644
 -        tokens.remove(&hashed)
 +        self.revoke_token_hash(&hash_token(token))
      }
- 
+
      /// Revoke a paired token by its SHA-256 hash. Returns true if removed.
      pub fn revoke_token_hash(&self, token_hash: &str) -> bool {
          let mut tokens = self.paired_tokens.write();
@@ -740,7 +734,7 @@ index af85ff2..98c63f6 100644
 +        }
 +        removed
      }
- 
+
      pub fn revoke_all_tokens(&self) -> usize {
          let mut tokens = self.paired_tokens.write();
          let count = tokens.len();
@@ -750,11 +744,11 @@ index af85ff2..98c63f6 100644
 +        }
          count
      }
- 
-@@ -1285,6 +1304,44 @@ mod tests {
+
+@@ -1284,6 +1303,44 @@ mod tests {
      use super::*;
      use tokio::test;
- 
+
 +    #[test]
 +    async fn heimdall_acp_revocation_watch_tracks_only_its_identity() {
 +        for revoke_method in 0..3 {
@@ -797,7 +791,7 @@ index af85ff2..98c63f6 100644
      /// clamp WARN. The log broadcast is process-global, so two overlapping
      /// capture windows would let one test see the other's warning.
 diff --git a/crates/zeroclaw-gateway/src/acp.rs b/crates/zeroclaw-gateway/src/acp.rs
-index 8ccbefa..d73fab2 100644
+index 9e5f10b..f9d01bd 100644
 --- a/crates/zeroclaw-gateway/src/acp.rs
 +++ b/crates/zeroclaw-gateway/src/acp.rs
 @@ -34,16 +34,21 @@ pub async fn handle_ws_acp(
@@ -827,18 +821,18 @@ index 8ccbefa..d73fab2 100644
 +    } else {
 +        None
 +    };
- 
+
      let ws = if headers
          .get("sec-websocket-protocol")
 @@ -55,11 +60,16 @@ pub async fn handle_ws_acp(
          ws
      };
- 
+
 -    ws.on_upgrade(move |socket| handle_socket(socket, state, params.agent))
 +    ws.on_upgrade(move |socket| handle_socket(socket, state, params.agent, token_hash))
          .into_response()
  }
- 
+
 -async fn handle_socket(socket: WebSocket, state: AppState, default_agent: Option<String>) {
 +async fn handle_socket(
 +    socket: WebSocket,
@@ -849,28 +843,28 @@ index 8ccbefa..d73fab2 100644
      let (mut sender, mut receiver) = socket.split();
      let (input_tx, input_rx) = mpsc::channel::<String>(256);
      let (output_tx, mut output_rx) = mpsc::channel::<String>(256);
-@@ -93,7 +103,8 @@ async fn handle_socket(socket: WebSocket, state: AppState, default_agent: Option
-             )
-             .with_canvas_store(canvas_store)
+@@ -95,7 +105,8 @@ async fn handle_socket(socket: WebSocket, state: AppState, default_agent: Option
              .with_sop_engine(state.sop_engine.clone(), state.sop_audit.clone())
+             .with_cost_tracker(state.cost_tracker.clone())
+             .with_allow_webchat_policy(true)
 -            .with_connection_default_agent(default_agent),
 +            .with_connection_default_agent(default_agent)
 +            .with_connection_pairing(state.pairing.clone(), token_hash.clone()),
          )
      } else {
          Arc::new(
-@@ -105,67 +116,108 @@ async fn handle_socket(socket: WebSocket, state: AppState, default_agent: Option
-             )
-             .with_canvas_store(canvas_store)
+@@ -109,67 +120,108 @@ async fn handle_socket(socket: WebSocket, state: AppState, default_agent: Option
              .with_sop_engine(state.sop_engine.clone(), state.sop_audit.clone())
+             .with_cost_tracker(state.cost_tracker.clone())
+             .with_allow_webchat_policy(true)
 -            .with_connection_default_agent(default_agent),
 +            .with_connection_default_agent(default_agent)
 +            .with_connection_pairing(state.pairing.clone(), token_hash.clone()),
          )
      };
- 
+
      let server_task = zeroclaw_spawn::spawn!(Arc::clone(&server).run_messages(input_rx));
- 
+
 -    let output_task = zeroclaw_spawn::spawn!(async move {
 -        while let Some(line) = output_rx.recv().await {
 -            if sender.send(Message::Text(line.into())).await.is_err() {
@@ -1012,9 +1006,9 @@ index 8ccbefa..d73fab2 100644
 +    drop(receiver);
 +    drop(output_rx);
      drop(input_tx);
- 
+
      if let Err(e) = server_task.await {
-@@ -177,7 +229,6 @@ async fn handle_socket(socket: WebSocket, state: AppState, default_agent: Option
+@@ -181,7 +233,6 @@ async fn handle_socket(socket: WebSocket, state: AppState, default_agent: Option
              "ACP WebSocket server task panicked"
          );
      }
@@ -1022,7 +1016,7 @@ index 8ccbefa..d73fab2 100644
      ::zeroclaw_log::record!(
          DEBUG,
          ::zeroclaw_log::Event::new(module_path!(), ::zeroclaw_log::Action::Note),
-@@ -377,4 +428,226 @@ mod tests {
+@@ -381,4 +432,226 @@ mod tests {
               return the per-agent workspace, not the daemon CWD"
          );
      }
@@ -1103,7 +1097,7 @@ index 8ccbefa..d73fab2 100644
 +        std::fs::create_dir_all(&cfg.data_dir).unwrap();
 +        cfg.save().await.unwrap();
 +        let data_dir = cfg.data_dir.clone();
-+        let registry = DeviceRegistry::new(&data_dir);
++        let registry = DeviceRegistry::new(&data_dir).unwrap();
 +        registry
 +            .register(
 +                PairingGuard::token_hash("fixture-revoked"),
@@ -1250,10 +1244,10 @@ index 8ccbefa..d73fab2 100644
 +    }
  }
 diff --git a/crates/zeroclaw-gateway/src/ws.rs b/crates/zeroclaw-gateway/src/ws.rs
-index a198715..a98bac7 100644
+index b41b5ca..ef0707d 100644
 --- a/crates/zeroclaw-gateway/src/ws.rs
 +++ b/crates/zeroclaw-gateway/src/ws.rs
-@@ -708,6 +708,24 @@ async fn handle_socket(
+@@ -773,6 +773,24 @@ async fn handle_socket(
              // A frame that has already arrived is answered before the socket
              // is closed for a stop.
              biased;
@@ -1278,7 +1272,7 @@ index a198715..a98bac7 100644
              first = receiver.next() => first,
              _ = gateway_stop_signal(&mut gateway_stopping) => {
                  close_for_reconnect(&mut sender, &mut receiver, "gateway restarting").await;
-@@ -1039,6 +1057,24 @@ async fn handle_socket(
+@@ -1137,6 +1155,24 @@ async fn handle_socket(
              // the wire when the close goes out is not, and the client finds
              // that out by reconnecting.
              biased;
@@ -1300,13 +1294,13 @@ index a198715..a98bac7 100644
 +                ).await;
 +                break;
 +            }
- 
+
              // ── Keepalive ─────────────────────────────────────────────
              _ = tick_websocket_ping(&mut ping_interval) => {
-@@ -1090,6 +1126,18 @@ async fn handle_socket(
+@@ -1188,6 +1224,18 @@ async fn handle_socket(
                      }
                  };
- 
+
 +                if let Some(ref hash) = auth_subject {
 +                    if !state.pairing.token_hash_is_paired(hash) {
 +                        let err = serde_json::json!({
@@ -1320,12 +1314,12 @@ index a198715..a98bac7 100644
 +                }
 +
                  let msg_type = parsed["type"].as_str().unwrap_or("");
- 
-                 // ── Voice duplex event dispatch (gated by feature flag + runtime config) ──
-@@ -1207,6 +1255,21 @@ async fn handle_socket(
-                     }
-                 };
- 
+
+                 // ── approval_response (operator answered a tool prompt) ──
+@@ -1322,6 +1370,22 @@ async fn handle_socket(
+                     continue;
+                 }
+
 +                if let Some(ref hash) = auth_subject {
 +                    if !state.pairing.token_hash_is_paired(hash) {
 +                        let err = serde_json::json!({
@@ -1336,7 +1330,8 @@ index a198715..a98bac7 100644
 +                        let _ = tokio::time::timeout(
 +                            std::time::Duration::from_secs(1),
 +                            sender.send(Message::Text(err.to_string().into())),
-+                        ).await;
++                        )
++                        .await;
 +                        break;
 +                    }
 +                }
@@ -1344,7 +1339,7 @@ index a198715..a98bac7 100644
                  let client_gone = process_chat_message(
                      &state,
                      &mut agent,
-@@ -2198,6 +2261,7 @@ async fn process_chat_message(
+@@ -2203,6 +2267,7 @@ async fn process_chat_message(
      let forward_fut = async {
          let mut cancel_drained = false;
          let mut client_gone = false;
@@ -1352,7 +1347,7 @@ index a198715..a98bac7 100644
          // Every write to the viewer races the session ending: a viewer that
          // stops reading stalls the write, and the session's loss must not
          // wait behind it. Either way the viewer is detached and its session
-@@ -2229,6 +2293,29 @@ async fn process_chat_message(
+@@ -2234,6 +2299,29 @@ async fn process_chat_message(
          loop {
              tokio::select! {
                              biased;
@@ -1365,7 +1360,7 @@ index a198715..a98bac7 100644
 +                            }, if !revocation_handled => {
 +                                revocation_handled = true;
 +                                cancel_token.cancel();
-+                                detach_mid_turn(session_key, &turn_id, pending_approvals);
++                                detach_mid_turn(session_key, &turn_id, pending_approvals, pending_asks);
 +                                if !client_gone {
 +                                    let err = serde_json::json!({
 +                                        "type": "error",
@@ -1382,7 +1377,7 @@ index a198715..a98bac7 100644
                              _ = cancel_token.cancelled(), if !cancel_drained => {
                                  let drained: Vec<_> = pending_approvals.lock().drain().collect();
                                  drop(drained);
-@@ -2281,6 +2368,26 @@ async fn process_chat_message(
+@@ -2287,6 +2375,27 @@ async fn process_chat_message(
                                      send_to_viewer!(Message::Text(err.to_string().into()));
                                      continue;
                                  };
@@ -1390,7 +1385,7 @@ index a198715..a98bac7 100644
 +                                    if !state.pairing.token_hash_is_paired(hash) {
 +                                        revocation_handled = true;
 +                                        cancel_token.cancel();
-+                                        detach_mid_turn(session_key, &turn_id, pending_approvals);
++                                        detach_mid_turn(session_key, &turn_id, pending_approvals, pending_asks);
 +                                        if !client_gone {
 +                                            let err = serde_json::json!({
 +                                                "type": "error",
@@ -1400,16 +1395,17 @@ index a198715..a98bac7 100644
 +                                            let _ = tokio::time::timeout(
 +                                                std::time::Duration::from_secs(1),
 +                                                sender.send(Message::Text(err.to_string().into())),
-+                                            ).await;
++                                            )
++                                            .await;
 +                                            client_gone = true;
 +                                        }
 +                                        continue;
 +                                    }
 +                                }
                                  match parsed["type"].as_str() {
-                                     Some("approval_response") => {
-                                         // A SOP-kind frame is a gate resolution (keyed by run_id),
-@@ -2454,7 +2561,57 @@ async fn process_chat_message(
+                                     Some("ask_response") if ask_capable => {
+                                         if let Some(err) =
+@@ -2463,7 +2572,57 @@ async fn process_chat_message(
                                  if client_gone {
                                      continue;
                                  }
@@ -1425,7 +1421,7 @@ index a198715..a98bac7 100644
 +                                    }, if !revocation_handled => {
 +                                        revocation_handled = true;
 +                                        cancel_token.cancel();
-+                                        detach_mid_turn(session_key, &turn_id, pending_approvals);
++                                        detach_mid_turn(session_key, &turn_id, pending_approvals, pending_asks);
 +                                        let err = serde_json::json!({
 +                                            "type": "error",
 +                                            "message": "Session pairing was revoked",
@@ -1448,12 +1444,12 @@ index a198715..a98bac7 100644
 +                                match send_res {
 +                                    Sent::Delivered => {}
 +                                    Sent::PeerGone => {
-+                                        detach_mid_turn(session_key, &turn_id, pending_approvals);
++                                        detach_mid_turn(session_key, &turn_id, pending_approvals, pending_asks);
 +                                        *session = None;
 +                                        client_gone = true;
 +                                    }
 +                                    Sent::SessionLost(code) => {
-+                                        detach_mid_turn(session_key, &turn_id, pending_approvals);
++                                        detach_mid_turn(session_key, &turn_id, pending_approvals, pending_asks);
 +                                        *session = None;
 +                                        close_with(
 +                                            &mut *sender,
@@ -1468,9 +1464,9 @@ index a198715..a98bac7 100644
                              }
                          }
          }
-@@ -2519,8 +2676,10 @@ async fn process_chat_message(
+@@ -2528,8 +2687,10 @@ async fn process_chat_message(
          }
- 
+
          // Inform the client the turn was aborted
 -        let aborted = serde_json::json!({ "type": "aborted" });
 -        let _ = sender.send(Message::Text(aborted.to_string().into())).await;
@@ -1478,17 +1474,17 @@ index a198715..a98bac7 100644
 +            let aborted = serde_json::json!({ "type": "aborted" });
 +            let _ = sender.send(Message::Text(aborted.to_string().into())).await;
 +        }
- 
+
          if let Some(ref backend) = state.session_backend
              && backend.session_exists(session_key)
-@@ -3452,6 +3611,19 @@ data: {{\"type\":\"message_stop\"}}\n\n"
-             Self::spawn_with(None, |_| {}).await
+@@ -3593,6 +3754,19 @@ data: {{\"type\":\"message_stop\"}}\n\n"
+             Self::spawn_with(None, context, |_| {}).await
          }
- 
+
 +        async fn spawn_paired(paired_token: Option<&str>) -> (Self, Option<String>) {
 +            let token_hash =
 +                paired_token.map(zeroclaw_config::pairing::PairingGuard::token_hash);
-+            let fixture = Self::spawn_with(None, |config| {
++            let fixture = Self::spawn_with(None, None, |config| {
 +                if let Some(token) = paired_token {
 +                    config.gateway.require_pairing = true;
 +                    config.gateway.paired_tokens = vec![token.to_string()];
@@ -1501,7 +1497,7 @@ index a198715..a98bac7 100644
          /// The same gateway with dashboard sign-in offering `corp` at
          /// `issuer`, under the session layer, with `/auth/sign-out` served.
          async fn spawn_signed_in(issuer: &str) -> Self {
-@@ -3572,8 +3744,14 @@ data: {{\"type\":\"message_stop\"}}\n\n"
+@@ -3761,9 +3935,15 @@ data: {{\"type\":\"message_stop\"}}\n\n"
              let backend = zeroclaw_infra::make_session_backend(&workspace, "sqlite")
                  .expect("sqlite session backend");
              if sign_in.is_none() {
@@ -1511,22 +1507,26 @@ index a198715..a98bac7 100644
 +                    zeroclaw_config::pairing::PairingCodePolicy::default(),
 +                ));
                  let state = AppState {
+                     auto_save: config.memory.auto_save,
                      session_backend: Some(backend.clone()),
 +                    pairing,
                      ..crate::api::tests::test_state(config)
                  };
                  let gateway_app = Router::new()
-@@ -6247,6 +6425,163 @@ data: {\"type\":\"message_stop\"}\n\n",
+@@ -7059,6 +7239,166 @@ data: {\"type\":\"message_stop\"}\n\n",
          );
      }
- 
+
 +    #[tokio::test]
 +    async fn heimdall_ws_chat_pairing_revocation_closes_connection_and_rejects_subsequent_turns() {
 +        use futures_util::StreamExt as _;
 +        use zeroclaw_config::pairing::{PairingCodePolicy, PairingGuard};
 +        let mut config = zeroclaw_config::schema::Config::default();
 +        config.gateway.require_pairing = true;
-+        let agent = zeroclaw_config::schema::AliasedAgentConfig::default();
++        let mut agent = zeroclaw_config::schema::AliasedAgentConfig::default();
++        agent.enabled = true;
++        agent.model_provider = "openai.default".into();
++        agent.risk_profile = "default".into();
 +        config.agents.insert("default".into(), agent);
 +        let mut state = crate::api::test_state(config);
 +        let token = "ws-chat-token";
