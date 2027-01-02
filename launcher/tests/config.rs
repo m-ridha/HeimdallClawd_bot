@@ -830,7 +830,7 @@ fn upgraded_tool_inventory_stays_full_with_bounded_discovery() {
     );
     assert_eq!(
         cfg["channels"]["telegram"]["home"]["rich_messages"].as_bool(),
-        Some(true)
+        Some(false)
     );
     assert_eq!(
         cfg["runtime_profiles"]["primary"]["shell_max_memory_mb"].as_integer(),

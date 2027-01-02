@@ -90,7 +90,8 @@ session_backend = "sqlite"
 enabled = true
 mention_only = true
 ack_reactions = false
-rich_messages = true
+# Keep off until every Telegram client in use renders Bot API rich messages.
+rich_messages = false
 
 [peer_groups.telegram_home]
 channel = "telegram.home"

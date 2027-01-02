@@ -70,7 +70,7 @@ RUN cargo test --locked -p zeroclaw-log --test heimdall_tool_privacy --no-run \
     && cargo test --locked -p zeroclaw-channels --no-default-features --features channel-telegram,channel-acp-server --lib heimdall --no-run \
     && cargo test --locked -p zeroclaw-observability --no-default-features --features observability-otel --lib heimdall_otel --no-run \
     && cargo test --locked -p zeroclaw-providers --lib heimdall --no-run \
-    && cargo test --locked -p zeroclaw-gateway --no-default-features --lib heimdall --no-run \
+    && cargo test --locked -p zeroclaw-gateway --no-default-features --lib --no-run \
     && cargo test --locked -p zeroclaw-channels --no-default-features --features channel-telegram --test heimdall_logging --test heimdall_transcription --no-run \
     && INVOCATION_ID=heimdall-contract cargo test --locked -p zeroclaw-tools --no-default-features --features browser-native --test heimdall_skills_stdio --test heimdall_codespace_stdio --test heimdall_http_origins --test heimdall_browser_output --test heimdall_browser_navigation --no-run \
     && cargo test --locked -p zeroclaw-tools --no-default-features --features browser-native --lib heimdall --no-run \
@@ -92,7 +92,7 @@ RUN cargo test --locked -p zeroclaw-log --test heimdall_tool_privacy \
     && cargo test --locked -p zeroclaw-channels --no-default-features --features channel-telegram,channel-acp-server --lib heimdall \
     && cargo test --locked -p zeroclaw-observability --no-default-features --features observability-otel --lib heimdall_otel \
     && cargo test --locked -p zeroclaw-providers --lib heimdall \
-    && cargo test --locked -p zeroclaw-gateway --no-default-features --lib heimdall \
+    && cargo test --locked -p zeroclaw-gateway --no-default-features --lib -- heimdall request_is_local_respects_forwarded_headers_for_admin_routes request_is_local_matches_rate_limit_loopback_exemption pair_code_never_returns_the_code_even_to_a_loopback_caller authoring_cancel_rejects_remote_client_behind_trusted_loopback_proxy authoring_cancel_rejects_forwarded_loopback_with_loopback_peer authoring_cancel_rejects_forwarded_loopback_with_remote_peer loopback_caller_with_a_valid_token_keeps_its_authenticated_identity \
     && cargo test --locked -p zeroclaw-channels --no-default-features --features channel-telegram --test heimdall_logging --test heimdall_transcription \
     && INVOCATION_ID=heimdall-contract cargo test --locked -p zeroclaw-tools --no-default-features --features browser-native --test heimdall_skills_stdio --test heimdall_codespace_stdio --test heimdall_http_origins --test heimdall_browser_output --test heimdall_browser_navigation \
     && cargo test --locked -p zeroclaw-tools --no-default-features --features browser-native --lib heimdall \
